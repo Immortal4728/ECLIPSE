@@ -54,12 +54,13 @@ Check it yourself :)
 
 
 
-## License
+## License & Attribution
 
 ```
-Copyright © 2026 Rishi Chowdary
+Original Work: Copyright © 2021-2024 Ankit Sangwan (https://github.com/Sangwan5688/BlackHole)
+Modifications: Copyright © 2026 Rishi Chowdary (https://github.com/Immortal4728/ECLIPSE)
 
-Eclipse is a free software licensed under GPL v3.0
+Eclipse is free software licensed under the GNU General Public License v3.0 (GPL-3.0).
 It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
 without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 ```
@@ -101,11 +102,11 @@ flutter run
 
 ## Contribute
 
-Contributions are welcome. Please read our [contributing guidelines](https://github.com/Immortal4728/ECLIPSE/blob/main/CONTRIBUTING.md) before contributing.
+Contributions are welcome. Please read our [contributing guidelines](CONTRIBUTING.md) before contributing.
 
 ## Facing any Issue?
 
-Have a look at some [common Issues](https://github.com/Immortal4728/ECLIPSE/wiki/Common-Issues) that you might face. If your problem is not there, feel free to open an Issue :)
+Have a look at existing [Issues](https://github.com/Immortal4728/ECLIPSE/issues), or feel free to open a new Issue :)
 
 
 
