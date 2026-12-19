@@ -81,7 +81,7 @@ how to obtain the original software, should clearly STATE ALL CHANGES made and s
 Use of this software under any "non-free" license is NOT permitted.
 ```
 
-See the [GNU General Public License](https://github.com/Sangwan5688/BlackHole/blob/main/LICENSE) for more details.
+See the [GNU General Public License](https://github.com/Immortal4728/ECLIPSE/blob/main/LICENSE) for more details.
 
 ## Building from Source
 
