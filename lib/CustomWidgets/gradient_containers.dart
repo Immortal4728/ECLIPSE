@@ -1,6 +1,5 @@
-import 'package:blackhole/Helpers/config.dart';
+import 'package:blackhole/theme/eclipse_tokens.dart';
 import 'package:flutter/material.dart';
-import 'package:get_it/get_it.dart';
 
 class GradientContainer extends StatefulWidget {
   final Widget? child;
@@ -11,23 +10,35 @@ class GradientContainer extends StatefulWidget {
 }
 
 class _GradientContainerState extends State<GradientContainer> {
-  MyTheme currentTheme = GetIt.I<MyTheme>();
   @override
   Widget build(BuildContext context) {
-    // ignore: use_decorated_box
+    final isDark = EclipseColors.isDark(context);
+    final colors = isDark
+        ? (widget.opacity == true
+            ? [
+                EclipseColors.bgDark.withOpacity(0.85),
+                EclipseColors.surfaceDimDark.withOpacity(0.95),
+              ]
+            : [
+                EclipseColors.bgDark,
+                EclipseColors.surfaceLowDark,
+                EclipseColors.surfaceDimDark,
+              ])
+        : (widget.opacity == true
+            ? [
+                EclipseColors.bgLight.withOpacity(0.88),
+                Colors.white.withOpacity(0.96),
+              ]
+            : [
+                EclipseColors.bgLight,
+                Colors.white,
+              ]);
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: Theme.of(context).brightness == Brightness.dark
-              ? ((widget.opacity == true)
-                  ? currentTheme.getTransBackGradient()
-                  : currentTheme.getBackGradient())
-              : [
-                  const Color(0xfff5f9ff),
-                  Colors.white,
-                ],
+          colors: colors,
         ),
       ),
       child: widget.child,
@@ -52,25 +63,16 @@ class BottomGradientContainer extends StatefulWidget {
 }
 
 class _BottomGradientContainerState extends State<BottomGradientContainer> {
-  MyTheme currentTheme = GetIt.I<MyTheme>();
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: widget.margin ?? const EdgeInsets.fromLTRB(25, 0, 25, 25),
-      padding: widget.padding ?? const EdgeInsets.fromLTRB(10, 15, 10, 15),
+      margin: widget.margin ?? const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      padding: widget.padding ?? const EdgeInsets.fromLTRB(12, 16, 12, 16),
       decoration: BoxDecoration(
+        color: EclipseColors.cardElevated(context),
         borderRadius: widget.borderRadius ??
-            const BorderRadius.all(Radius.circular(15.0)),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: Theme.of(context).brightness == Brightness.dark
-              ? currentTheme.getBottomGradient()
-              : [
-                  Colors.white,
-                  Theme.of(context).canvasColor,
-                ],
-        ),
+            const BorderRadius.all(Radius.circular(20.0)),
+        border: Border.all(color: EclipseColors.border(context)),
       ),
       child: widget.child,
     );
@@ -91,31 +93,19 @@ class GradientCard extends StatefulWidget {
 }
 
 class _GradientCardState extends State<GradientCard> {
-  MyTheme currentTheme = GetIt.I<MyTheme>();
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: widget.elevation ?? 3,
-      shape: RoundedRectangleBorder(
-        borderRadius: widget.radius ?? BorderRadius.circular(10.0),
+    final radius = widget.radius ?? BorderRadius.circular(14.0);
+    return Container(
+      decoration: BoxDecoration(
+        color: EclipseColors.card(context),
+        borderRadius: radius,
+        border: Border.all(
+          color: EclipseColors.border(context).withOpacity(0.8),
+        ),
       ),
       clipBehavior: Clip.antiAlias,
-      margin: EdgeInsets.zero,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: Theme.of(context).brightness == Brightness.dark
-                ? currentTheme.getCardGradient()
-                : [
-                    Colors.white,
-                    Theme.of(context).canvasColor,
-                  ],
-          ),
-        ),
-        child: widget.child,
-      ),
+      child: widget.child,
     );
   }
 }

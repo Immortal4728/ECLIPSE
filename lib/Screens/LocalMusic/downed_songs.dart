@@ -25,6 +25,7 @@ class DownloadedSongs extends StatefulWidget {
   final int? playlistId;
   final bool showPlaylists;
   final bool isTab;
+  final int initialTabIndex;
   const DownloadedSongs({
     super.key,
     this.cachedSongs,
@@ -32,6 +33,7 @@ class DownloadedSongs extends StatefulWidget {
     this.playlistId,
     this.showPlaylists = false,
     this.isTab = false,
+    this.initialTabIndex = 0,
   });
   @override
   _DownloadedSongsState createState() => _DownloadedSongsState();
@@ -87,8 +89,14 @@ class _DownloadedSongsState extends State<DownloadedSongs>
 
   @override
   void initState() {
-    _tcontroller =
-        TabController(length: widget.showPlaylists ? 6 : 5, vsync: this);
+    final totalTabs = widget.showPlaylists ? 6 : 5;
+    final safeIndex = widget.initialTabIndex.clamp(0, totalTabs - 1);
+    _tcontroller = TabController(
+      length: totalTabs,
+      vsync: this,
+      initialIndex: safeIndex,
+    );
+    _currentTabIndex = safeIndex;
     _tcontroller!.addListener(() {
       if ((_tcontroller!.previousIndex != 0 && _tcontroller!.index == 0) ||
           (_tcontroller!.previousIndex == 0)) {

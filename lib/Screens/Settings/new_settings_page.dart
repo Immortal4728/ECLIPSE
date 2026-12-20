@@ -1,16 +1,16 @@
-import 'package:blackhole/CustomWidgets/gradient_containers.dart';
-import 'package:blackhole/Screens/Settings/about.dart';
-import 'package:blackhole/Screens/Settings/app_ui.dart';
+import 'dart:io';
+
+import 'package:blackhole/CustomWidgets/snackbar.dart';
+import 'package:blackhole/Helpers/config.dart';
+import 'package:blackhole/Helpers/picker.dart';
 import 'package:blackhole/Screens/Settings/backup_and_restore.dart';
-import 'package:blackhole/Screens/Settings/download.dart';
-import 'package:blackhole/Screens/Settings/music_playback.dart';
-import 'package:blackhole/Screens/Settings/others.dart';
 import 'package:blackhole/Screens/Settings/theme.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:blackhole/Services/ext_storage_provider.dart';
+import 'package:blackhole/theme/eclipse_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
-import 'package:hive_flutter/adapters.dart';
-import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
+import 'package:get_it/get_it.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
 class NewSettingsPage extends StatefulWidget {
   final Function? callback;
@@ -22,372 +22,566 @@ class NewSettingsPage extends StatefulWidget {
 
 class _NewSettingsPageState extends State<NewSettingsPage>
     with AutomaticKeepAliveClientMixin<NewSettingsPage> {
-  final TextEditingController controller = TextEditingController();
-  final ValueNotifier<String> searchQuery = ValueNotifier<String>('');
-  final ValueNotifier<List> sectionsToShow = ValueNotifier<List>(
-    Hive.box('settings').get(
-      'sectionsToShow',
-      defaultValue: ['Home', 'Top Charts', 'YouTube', 'Library'],
-    ) as List,
-  );
+  final Box settingsBox = Hive.box('settings');
+  final MyTheme currentTheme = GetIt.I<MyTheme>();
+
+  bool _langExpanded = false;
+  static const List<String> _languages = [
+    'Hindi',
+    'English',
+    'Punjabi',
+    'Tamil',
+    'Telugu',
+    'Marathi',
+    'Gujarati',
+    'Bengali',
+    'Kannada',
+    'Malayalam',
+    'Bhojpuri',
+    'Urdu',
+  ];
 
   @override
-  void dispose() {
-    controller.dispose();
-    searchQuery.dispose();
-    sectionsToShow.dispose();
-    super.dispose();
+  bool get wantKeepAlive => true;
+
+  Future<String> _getCacheSize() async {
+    try {
+      final path = Hive.box('cache').path;
+      if (path == null) return 'Clear';
+      final bytes = await File(path).length();
+      if (bytes < 1024) return 'Clear';
+      if (bytes < 1024 * 1024) {
+        return '${(bytes / 1024).toStringAsFixed(0)} KB · Clear';
+      }
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB · Clear';
+    } catch (_) {
+      return 'Clear';
+    }
   }
 
-  @override
-  bool get wantKeepAlive => sectionsToShow.value.contains('Settings');
+  Future<void> _pickDownloadLocation() async {
+    final path = await ExtStorageProvider.getExtStorage(
+          dirName: 'Music',
+          writeAccess: true,
+        ) ??
+        await Picker.selectFolder(
+          context: context,
+          message: AppLocalizations.of(context)!.downLocation,
+        );
+    if (path != null && path.isNotEmpty) {
+      await settingsBox.put('downloadPath', path);
+      if (mounted) setState(() {});
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return GradientContainer(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        resizeToAvoidBottomInset: false,
-        appBar: AppBar(
-          elevation: 0,
-          backgroundColor: Colors.transparent,
-          centerTitle: true,
-          title: Text(
-            AppLocalizations.of(context)!.settings,
-            style: TextStyle(
-              color: Theme.of(context).iconTheme.color,
-            ),
-          ),
-          iconTheme: IconThemeData(
-            color: Theme.of(context).iconTheme.color,
-          ),
-        ),
-        body: Column(
-          children: [
-            _searchBar(context),
-            Expanded(child: _settingsItem(context)),
-          ],
-        ),
-      ),
-    );
-  }
+    final isTab = widget.callback != null;
 
-  Widget _searchBar(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.fromLTRB(20.0, 10.0, 20.0, 0.0),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(
-          10.0,
-        ),
-      ),
-      color: Theme.of(context).scaffoldBackgroundColor,
-      elevation: 2.0,
-      child: SizedBox(
-        height: 55.0,
-        child: Center(
-          child: ValueListenableBuilder(
-            valueListenable: searchQuery,
-            builder: (BuildContext context, String query, Widget? child) {
-              return TextField(
-                controller: controller,
-                textAlignVertical: TextAlignVertical.center,
-                decoration: InputDecoration(
-                  focusedBorder: const UnderlineInputBorder(
-                    borderSide: BorderSide(
-                      width: 1.5,
-                      color: Colors.transparent,
-                    ),
-                  ),
-                  fillColor: Theme.of(context).colorScheme.secondary,
-                  prefixIcon: const Icon(CupertinoIcons.search),
-                  suffixIcon: query.trim() != ''
-                      ? IconButton(
-                          onPressed: () {
-                            controller.clear();
-                            searchQuery.value = '';
-                          },
-                          icon: const Icon(Icons.close_rounded),
-                        )
-                      : null,
-                  border: InputBorder.none,
-                  hintText: AppLocalizations.of(context)!.search,
+    return Scaffold(
+      backgroundColor: isTab ? Colors.transparent : EclipseColors.bg(context),
+      body: SafeArea(
+        bottom: false,
+        child: ValueListenableBuilder(
+          valueListenable: settingsBox.listenable(),
+          builder: (context, Box box, _) {
+            final streamQuality = box.get(
+              'streamingQuality',
+              defaultValue: '320 kbps',
+            ) as String;
+            final ytQuality = box.get(
+              'ytQuality',
+              defaultValue: 'High',
+            ) as String;
+            final downloadQuality = box.get(
+              'downloadQuality',
+              defaultValue: '320 kbps',
+            ) as String;
+            final downloadPath = box.get(
+              'downloadPath',
+              defaultValue: '/storage/emulated/0/Music/Eclipse',
+            ) as String;
+            final List<String> preferredLangs = (box.get(
+              'preferredLanguage',
+              defaultValue: ['Hindi', 'English'],
+            ) as List)
+                .map((e) => e.toString())
+                .toList();
+            final isDark = box.get('darkMode', defaultValue: true) as bool;
+
+            return ListView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.only(bottom: 28),
+              children: [
+                EclipseHeader(
+                  eyebrow: 'App Preferences',
+                  title: AppLocalizations.of(context)!.settings,
+                  leading: isTab
+                      ? null
+                      : EclipseIconButton(
+                          icon: Icons.arrow_back_rounded,
+                          tooltip: 'Back',
+                          onTap: () => Navigator.pop(context),
+                        ),
                 ),
-                keyboardType: TextInputType.text,
-                textInputAction: TextInputAction.search,
-                onChanged: (_) {
-                  searchQuery.value = controller.text.trim();
-                },
-              );
-            },
-          ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Music & Playback
+                      const EclipseSectionLabel('Music & Playback'),
+                      EclipseCard(
+                        children: [
+                          _DropdownSettingRow(
+                            title: AppLocalizations.of(context)!.streamQuality,
+                            subtitle: 'JioSaavn audio bitrate',
+                            value: streamQuality,
+                            items: const ['96 kbps', '160 kbps', '320 kbps'],
+                            onChanged: (val) {
+                              box.put('streamingQuality', val);
+                              box.put('streamingWifiQuality', val);
+                            },
+                          ),
+                          Divider(
+                            height: 1,
+                            indent: 16,
+                            color: EclipseColors.border(context),
+                          ),
+                          _DropdownSettingRow(
+                            title:
+                                AppLocalizations.of(context)!.ytStreamQuality,
+                            subtitle: 'Preferred YouTube stream',
+                            value: ytQuality,
+                            items: const ['Low', 'High'],
+                            onChanged: (val) {
+                              box.put('ytQuality', val);
+                              box.put('ytDownloadQuality', val);
+                            },
+                          ),
+                          Divider(
+                            height: 1,
+                            indent: 16,
+                            color: EclipseColors.border(context),
+                          ),
+                          // Expandable Music Language chips
+                          InkWell(
+                            onTap: () => setState(() {
+                              _langExpanded = !_langExpanded;
+                            }),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 14,
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          AppLocalizations.of(context)!
+                                              .musicLang,
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w600,
+                                            color: EclipseColors.textPrimary(
+                                              context,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          preferredLangs.isEmpty
+                                              ? 'None selected'
+                                              : preferredLangs.join(', '),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: EclipseColors.textSecondary(
+                                              context,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  AnimatedRotation(
+                                    turns: _langExpanded ? 0.25 : 0,
+                                    duration:
+                                        const Duration(milliseconds: 140),
+                                    child: Icon(
+                                      Icons.chevron_right_rounded,
+                                      color:
+                                          EclipseColors.textSecondary(context),
+                                      size: 20,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (_langExpanded)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: _languages.map((lang) {
+                                    final selected =
+                                        preferredLangs.contains(lang);
+                                    return InkWell(
+                                      borderRadius: BorderRadius.circular(999),
+                                      onTap: () {
+                                        final updated =
+                                            List<String>.from(preferredLangs);
+                                        if (selected) {
+                                          updated.remove(lang);
+                                        } else {
+                                          updated.add(lang);
+                                        }
+                                        box.put('preferredLanguage', updated);
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: selected
+                                              ? EclipseColors.primaryCta(
+                                                  context,
+                                                )
+                                              : EclipseColors.card(context),
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                          border: Border.all(
+                                            color: selected
+                                                ? EclipseColors.primaryCta(
+                                                    context,
+                                                  )
+                                                : EclipseColors.border(context),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          lang,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: selected
+                                                ? EclipseColors.onPrimaryCta(
+                                                    context,
+                                                  )
+                                                : EclipseColors.textSecondary(
+                                                    context,
+                                                  ),
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              ),
+                            ),
+                          Divider(
+                            height: 1,
+                            indent: 16,
+                            color: EclipseColors.border(context),
+                          ),
+                          // Cache clear
+                          FutureBuilder<String>(
+                            future: _getCacheSize(),
+                            builder: (context, snap) {
+                              return ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 2,
+                                ),
+                                title: Text(
+                                  AppLocalizations.of(context)!.cache,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: EclipseColors.textPrimary(context),
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  'Cached songs & artwork',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color:
+                                        EclipseColors.textSecondary(context),
+                                  ),
+                                ),
+                                trailing: Text(
+                                  snap.data ?? 'Clear',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: EclipseColors.accent(context),
+                                  ),
+                                ),
+                                onTap: () async {
+                                  await Hive.box('cache').clear();
+                                  await Hive.box('ytlinkcache').clear();
+                                  if (!mounted) return;
+                                  setState(() {});
+                                  ShowSnackBar().showSnackBar(
+                                    context,
+                                    'Cache cleared',
+                                  );
+                                },
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+
+                      // Downloads
+                      const EclipseSectionLabel('Downloads'),
+                      EclipseCard(
+                        children: [
+                          _DropdownSettingRow(
+                            title: AppLocalizations.of(context)!.downQuality,
+                            subtitle: 'Offline MP3/M4A quality',
+                            value: downloadQuality,
+                            items: const ['96 kbps', '160 kbps', '320 kbps'],
+                            onChanged: (val) {
+                              box.put('downloadQuality', val);
+                            },
+                          ),
+                          Divider(
+                            height: 1,
+                            indent: 16,
+                            color: EclipseColors.border(context),
+                          ),
+                          ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 2,
+                            ),
+                            title: Text(
+                              AppLocalizations.of(context)!.downLocation,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: EclipseColors.textPrimary(context),
+                              ),
+                            ),
+                            subtitle: Text(
+                              downloadPath,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: EclipseColors.textSecondary(context),
+                              ),
+                            ),
+                            trailing: Icon(
+                              Icons.folder_outlined,
+                              color: EclipseColors.textSecondary(context),
+                              size: 20,
+                            ),
+                            onTap: _pickDownloadLocation,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+
+                      // Theme & Data
+                      const EclipseSectionLabel('Theme & Data'),
+                      EclipseCard(
+                        children: [
+                          ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 2,
+                            ),
+                            title: Text(
+                              AppLocalizations.of(context)!.theme,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: EclipseColors.textPrimary(context),
+                              ),
+                            ),
+                            subtitle: Text(
+                              'Light / Dark / Accent',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: EclipseColors.textSecondary(context),
+                              ),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Switch(
+                                  value: isDark,
+                                  activeColor: EclipseColors.primary,
+                                  onChanged: (val) {
+                                    currentTheme.switchTheme(
+                                      isDark: val,
+                                      useSystemTheme: false,
+                                    );
+                                  },
+                                ),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: EclipseColors.textSecondary(context),
+                                  size: 20,
+                                ),
+                              ],
+                            ),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    ThemePage(callback: widget.callback),
+                              ),
+                            ),
+                          ),
+                          Divider(
+                            height: 1,
+                            indent: 16,
+                            color: EclipseColors.border(context),
+                          ),
+                          ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 2,
+                            ),
+                            title: Text(
+                              AppLocalizations.of(context)!.backNRest,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: EclipseColors.textPrimary(context),
+                              ),
+                            ),
+                            subtitle: Text(
+                              'Export or restore local data',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: EclipseColors.textSecondary(context),
+                              ),
+                            ),
+                            trailing: Icon(
+                              Icons.chevron_right_rounded,
+                              color: EclipseColors.textSecondary(context),
+                              size: 20,
+                            ),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    const BackupAndRestorePage(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+
+                      // About (matches Stitch settings export!)
+                      EclipseCard(
+                        children: [
+                          ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 2,
+                            ),
+                            title: Text(
+                              AppLocalizations.of(context)!.about,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: EclipseColors.textPrimary(context),
+                              ),
+                            ),
+                            trailing: Icon(
+                              Icons.chevron_right_rounded,
+                              color: EclipseColors.textSecondary(context),
+                              size: 20,
+                            ),
+                            onTap: () => Navigator.pushNamed(context, '/about'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
+}
 
-  Widget _settingsItem(BuildContext context) {
-    final List<Map<String, dynamic>> settingsList = [
-      {
-        'title': AppLocalizations.of(
-          context,
-        )!
-            .theme,
-        'icon': MdiIcons.themeLightDark,
-        'onTap': ThemePage(
-          callback: widget.callback,
+class _DropdownSettingRow extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final String value;
+  final List<String> items;
+  final ValueChanged<String> onChanged;
+
+  const _DropdownSettingRow({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final safeValue = items.contains(value) ? value : items.last;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: EclipseColors.textPrimary(context),
         ),
-        'isThreeLine': true,
-        'items': [
-          AppLocalizations.of(context)!.darkMode,
-          AppLocalizations.of(context)!.accent,
-          AppLocalizations.of(context)!.useSystemTheme,
-          AppLocalizations.of(context)!.bgGrad,
-          AppLocalizations.of(context)!.cardGrad,
-          AppLocalizations.of(context)!.bottomGrad,
-          AppLocalizations.of(context)!.canvasColor,
-          AppLocalizations.of(context)!.cardColor,
-          AppLocalizations.of(context)!.useAmoled,
-          AppLocalizations.of(context)!.currentTheme,
-          AppLocalizations.of(context)!.saveTheme,
-        ]
-      },
-      {
-        'title': AppLocalizations.of(
-          context,
-        )!
-            .ui,
-        'icon': Icons.design_services_rounded,
-        'onTap': AppUIPage(
-          callback: widget.callback,
+      ),
+      subtitle: Text(
+        subtitle,
+        style: TextStyle(
+          fontSize: 12,
+          color: EclipseColors.textSecondary(context),
         ),
-        'isThreeLine': true,
-        'items': [
-          AppLocalizations.of(context)!.playerScreenBackground,
-          AppLocalizations.of(context)!.miniButtons,
-          AppLocalizations.of(context)!.useDenseMini,
-          AppLocalizations.of(context)!.blacklistedHomeSections,
-          AppLocalizations.of(context)!.changeOrder,
-          AppLocalizations.of(context)!.compactNotificationButtons,
-          AppLocalizations.of(context)!.showPlaylists,
-          AppLocalizations.of(context)!.showLast,
-          AppLocalizations.of(context)!.showTopCharts,
-          AppLocalizations.of(context)!.enableGesture,
-        ]
-      },
-      {
-        'title': AppLocalizations.of(
-          context,
-        )!
-            .musicPlayback,
-        'icon': Icons.music_note_rounded,
-        'onTap': MusicPlaybackPage(
-          callback: widget.callback,
+      ),
+      trailing: DropdownButton<String>(
+        value: safeValue,
+        underline: const SizedBox(),
+        dropdownColor: EclipseColors.cardElevated(context),
+        icon: const SizedBox.shrink(),
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: EclipseColors.accent(context),
         ),
-        'isThreeLine': true,
-        'items': [
-          AppLocalizations.of(context)!.musicLang,
-          AppLocalizations.of(context)!.streamQuality,
-          AppLocalizations.of(context)!.streamWifiQuality,
-          AppLocalizations.of(context)!.ytStreamQuality,
-          AppLocalizations.of(context)!.loadLast,
-          AppLocalizations.of(context)!.resetOnSkip,
-          AppLocalizations.of(context)!.enforceRepeat,
-          AppLocalizations.of(context)!.autoplay,
-          AppLocalizations.of(context)!.cacheSong,
-        ]
-      },
-      {
-        'title': AppLocalizations.of(
-          context,
-        )!
-            .down,
-        'icon': Icons.download_done_rounded,
-        'onTap': const DownloadPage(),
-        'isThreeLine': true,
-        'items': [
-          AppLocalizations.of(context)!.downQuality,
-          AppLocalizations.of(context)!.downLocation,
-          AppLocalizations.of(context)!.downFilename,
-          AppLocalizations.of(context)!.ytDownQuality,
-          AppLocalizations.of(context)!.createAlbumFold,
-          AppLocalizations.of(context)!.createYtFold,
-          AppLocalizations.of(context)!.downLyrics,
-        ]
-      },
-      {
-        'title': AppLocalizations.of(
-          context,
-        )!
-            .others,
-        'icon': Icons.miscellaneous_services_rounded,
-        'onTap': const OthersPage(),
-        'isThreeLine': true,
-        'items': [
-          AppLocalizations.of(context)!.lang,
-          AppLocalizations.of(context)!.includeExcludeFolder,
-          AppLocalizations.of(context)!.minAudioLen,
-          AppLocalizations.of(context)!.liveSearch,
-          AppLocalizations.of(context)!.useDown,
-          AppLocalizations.of(context)!.getLyricsOnline,
-          AppLocalizations.of(context)!.supportEq,
-          AppLocalizations.of(context)!.stopOnClose,
-          AppLocalizations.of(context)!.checkUpdate,
-          AppLocalizations.of(context)!.useProxy,
-          AppLocalizations.of(context)!.proxySet,
-          AppLocalizations.of(context)!.clearCache,
-          AppLocalizations.of(context)!.shareLogs,
-        ]
-      },
-      {
-        'title': AppLocalizations.of(
-          context,
-        )!
-            .backNRest,
-        'icon': Icons.settings_backup_restore_rounded,
-        'onTap': const BackupAndRestorePage(),
-        'isThreeLine': false,
-        'items': [
-          AppLocalizations.of(context)!.createBack,
-          AppLocalizations.of(context)!.restore,
-          AppLocalizations.of(context)!.autoBack,
-          AppLocalizations.of(context)!.autoBackLocation,
-        ]
-      },
-      {
-        'title': AppLocalizations.of(
-          context,
-        )!
-            .about,
-        'icon': Icons.info_outline_rounded,
-        'onTap': const AboutPage(),
-        'isThreeLine': false,
-        'items': [
-          AppLocalizations.of(context)!.version,
-          AppLocalizations.of(context)!.shareApp,
-          AppLocalizations.of(context)!.contactUs,
-          AppLocalizations.of(context)!.likedWork,
-          AppLocalizations.of(context)!.donateGpay,
-          AppLocalizations.of(context)!.joinTg,
-          AppLocalizations.of(context)!.moreInfo,
-        ]
-      },
-    ];
-
-    final List<Map> searchOptions = [];
-    for (final Map e in settingsList) {
-      for (final item in e['items'] as List) {
-        searchOptions.add({'title': item, 'route': e['onTap']});
-      }
-    }
-
-    final bool isRotated =
-        MediaQuery.of(context).orientation == Orientation.landscape;
-
-    return Stack(
-      children: [
-        ListView.builder(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 10.0,
-            vertical: 15.0,
-          ),
-          physics: const BouncingScrollPhysics(),
-          itemCount: settingsList.length,
-          itemBuilder: (context, index) {
-            return ListTile(
-              leading: Icon(settingsList[index]['icon'] as IconData),
-              title: Text(settingsList[index]['title'].toString()),
-              subtitle: Text(
-                (settingsList[index]['items'] as List).take(3).join(', '),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+        items: items
+            .map(
+              (item) => DropdownMenuItem<String>(
+                value: item,
+                child: Text(item),
               ),
-              isThreeLine: !isRotated &&
-                  (settingsList[index]['isThreeLine'] as bool? ?? false),
-              onTap: () {
-                searchQuery.value = '';
-                controller.text = '';
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) =>
-                        settingsList[index]['onTap'] as Widget,
-                  ),
-                );
-              },
-            );
-          },
-        ),
-        ValueListenableBuilder(
-          valueListenable: searchQuery,
-          builder: (BuildContext context, String query, Widget? child) {
-            if (query != '') {
-              final List<Map> results = _getSearchResults(searchOptions, query);
-              return _searchSuggestions(context, results);
-            }
-            return const SizedBox();
-          },
-        ),
-      ],
-    );
-  }
-
-  List<Map> _getSearchResults(
-    List<Map> searchOptions,
-    String query,
-  ) {
-    final List<Map> options = query != ''
-        ? searchOptions
-            .where(
-              (element) =>
-                  element['title'].toString().toLowerCase().contains(query),
             )
-            .toList()
-        : List.empty();
-    return options;
-  }
-
-  Widget _searchSuggestions(
-    BuildContext context,
-    List<Map> options,
-  ) {
-    return Card(
-      margin: const EdgeInsets.symmetric(
-        horizontal: 18.0,
-        vertical: 10,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(
-          10.0,
-        ),
-      ),
-      elevation: 8.0,
-      child: SizedBox(
-        height: options.length * 70,
-        child: ListView.builder(
-          padding: const EdgeInsets.only(left: 10, top: 10),
-          physics: const BouncingScrollPhysics(),
-          itemCount: options.length,
-          itemExtent: 70,
-          itemBuilder: (context, index) {
-            return ListTile(
-              leading: Text(options[index]['title'].toString()),
-              onTap: () {
-                searchQuery.value = '';
-                controller.text = '';
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => options[index]['route'] as Widget,
-                    settings: RouteSettings(
-                      arguments: options[index]['title'],
-                    ),
-                  ),
-                );
-              },
-            );
-          },
-        ),
+            .toList(),
+        onChanged: (val) {
+          if (val != null) onChanged(val);
+        },
       ),
     );
   }

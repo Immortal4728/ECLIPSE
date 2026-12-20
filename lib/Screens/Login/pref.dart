@@ -1,7 +1,7 @@
-import 'package:blackhole/CustomWidgets/gradient_containers.dart';
 import 'package:blackhole/CustomWidgets/snackbar.dart';
 import 'package:blackhole/Helpers/backup_restore.dart';
 import 'package:blackhole/Helpers/config.dart';
+import 'package:blackhole/theme/eclipse_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:get_it/get_it.dart';
@@ -15,7 +15,7 @@ class PrefScreen extends StatefulWidget {
 }
 
 class _PrefScreenState extends State<PrefScreen> {
-  List<String> languages = [
+  static const List<String> languages = [
     'Hindi',
     'English',
     'Punjabi',
@@ -25,125 +25,149 @@ class _PrefScreenState extends State<PrefScreen> {
     'Gujarati',
     'Bengali',
     'Kannada',
-    'Bhojpuri',
     'Malayalam',
+    'Bhojpuri',
     'Urdu',
     'Haryanvi',
     'Rajasthani',
     'Odia',
-    'Assamese'
+    'Assamese',
   ];
-  List<bool> isSelected = [true, false];
-  List preferredLanguage = Hive.box('settings')
-      .get('preferredLanguage', defaultValue: ['Hindi'])?.toList() as List;
-  String region =
-      Hive.box('settings').get('region', defaultValue: 'India') as String;
+
+  List<String> preferredLanguage = (Hive.box('settings')
+          .get('preferredLanguage', defaultValue: ['Hindi', 'English']) as List)
+      .map((e) => e.toString())
+      .toList();
+
+  @override
+  void initState() {
+    super.initState();
+    // Keep India hidden as the default region.
+    Hive.box('settings').put('region', 'India');
+  }
+
+  void _toggleLanguage(String lang) {
+    setState(() {
+      if (preferredLanguage.contains(lang)) {
+        preferredLanguage.remove(lang);
+      } else {
+        preferredLanguage.add(lang);
+      }
+      Hive.box('settings').put('preferredLanguage', preferredLanguage);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    return GradientContainer(
-      child: Scaffold(
-        body: SafeArea(
-          child: Stack(
+    final summary = preferredLanguage.isEmpty
+        ? 'None selected'
+        : '${preferredLanguage.join(', ')} selected';
+    return Scaffold(
+      backgroundColor: EclipseColors.bg(context),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Positioned(
-                left: MediaQuery.of(context).size.width / 1.85,
-                child: SizedBox(
-                  width: MediaQuery.of(context).size.width,
-                  height: MediaQuery.of(context).size.width,
-                  child: const Image(
-                    image: AssetImage(
-                      'assets/icon-white-trans.png',
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () async {
+                      await restore(context);
+                      GetIt.I<MyTheme>().refresh();
+                      if (!mounted) return;
+                      Navigator.popAndPushNamed(context, '/');
+                    },
+                    child: Text(
+                      AppLocalizations.of(context)!.restore,
+                      style: TextStyle(
+                        color: EclipseColors.textSecondary(context),
+                      ),
                     ),
                   ),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.popAndPushNamed(context, '/');
+                    },
+                    child: Text(
+                      AppLocalizations.of(context)!.skip,
+                      style: TextStyle(color: EclipseColors.accent(context)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'STEP 2 OF 2',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 1.1,
+                  color: EclipseColors.accent(context),
                 ),
               ),
-              const GradientContainer(
-                child: null,
-                opacity: true,
+              const SizedBox(height: 6),
+              Text(
+                'Welcome Aboard! Mind telling us a few things?',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  height: 1.15,
+                  color: EclipseColors.textPrimary(context),
+                ),
               ),
-              Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+              const SizedBox(height: 24),
+              Expanded(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      TextButton(
-                        onPressed: () async {
-                          await restore(context);
-                          GetIt.I<MyTheme>().refresh();
-                          Navigator.popAndPushNamed(context, '/');
-                        },
-                        child: Text(
-                          AppLocalizations.of(context)!.restore,
-                          style: TextStyle(
-                            color: Colors.grey.withOpacity(0.7),
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () async {
-                          Navigator.popAndPushNamed(context, '/');
-                        },
-                        child: Text(
-                          AppLocalizations.of(context)!.skip,
-                          style: TextStyle(
-                            color: Colors.grey.withOpacity(0.7),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(
-                    height: MediaQuery.of(context).size.height * 0.1,
-                  ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.only(left: 30.0, right: 30.0),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      EclipseCard(
+                        padding: const EdgeInsets.all(16),
                         children: [
                           Row(
                             children: [
-                              RichText(
-                                text: TextSpan(
-                                  text:
-                                      '${AppLocalizations.of(context)!.welcome}\n',
-                                  style: TextStyle(
-                                    fontSize: 65,
-                                    height: 1.0,
-                                    fontWeight: FontWeight.bold,
-                                    color:
-                                        Theme.of(context).colorScheme.secondary,
-                                  ),
-                                  children: <TextSpan>[
-                                    TextSpan(
-                                      text:
-                                          AppLocalizations.of(context)!.aboard,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 75,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                    TextSpan(
-                                      text: '!\n',
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: EclipseColors.accentBg(context),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.translate_rounded,
+                                  color: EclipseColors.accent(context),
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      AppLocalizations.of(context)!.langQue,
                                       style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 70,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .secondary,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color:
+                                            EclipseColors.textPrimary(context),
                                       ),
                                     ),
-                                    TextSpan(
-                                      text:
-                                          AppLocalizations.of(context)!.prefReq,
-                                      style: const TextStyle(
-                                        height: 1.5,
-                                        fontWeight: FontWeight.w300,
-                                        fontSize: 20,
-                                        color: Colors.white,
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      summary,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: EclipseColors.textSecondary(
+                                          context,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -151,280 +175,130 @@ class _PrefScreenState extends State<PrefScreen> {
                               ),
                             ],
                           ),
-                          SizedBox(
-                            height: MediaQuery.of(context).size.height * 0.15,
-                          ),
-                          Column(
-                            mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      EclipseCard(
+                        padding: const EdgeInsets.all(16),
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Column(
-                                children: [
-                                  ListTile(
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 5.0,
-                                    ),
-                                    title: Text(
-                                      AppLocalizations.of(context)!.langQue,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                    trailing: Container(
-                                      padding: const EdgeInsets.only(
-                                        top: 5,
-                                        bottom: 5,
-                                        left: 10,
-                                        right: 10,
-                                      ),
-                                      height: 57.0,
-                                      width: 150,
-                                      decoration: BoxDecoration(
-                                        borderRadius:
-                                            BorderRadius.circular(10.0),
-                                        color: Colors.grey[900],
-                                        boxShadow: const [
-                                          BoxShadow(
-                                            color: Colors.black26,
-                                            blurRadius: 5.0,
-                                            offset: Offset(0.0, 3.0),
-                                          )
-                                        ],
-                                      ),
-                                      child: Center(
-                                        child: Text(
-                                          preferredLanguage.isEmpty
-                                              ? 'None'
-                                              : preferredLanguage.join(', '),
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          textAlign: TextAlign.end,
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    dense: true,
-                                    onTap: () {
-                                      showModalBottomSheet(
-                                        isDismissible: true,
-                                        backgroundColor: Colors.transparent,
-                                        context: context,
-                                        builder: (BuildContext context) {
-                                          final List checked =
-                                              List.from(preferredLanguage);
-                                          return StatefulBuilder(
-                                            builder: (
-                                              BuildContext context,
-                                              StateSetter setStt,
-                                            ) {
-                                              return BottomGradientContainer(
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                  20.0,
-                                                ),
-                                                child: Column(
-                                                  children: [
-                                                    Expanded(
-                                                      child: ListView.builder(
-                                                        physics:
-                                                            const BouncingScrollPhysics(),
-                                                        shrinkWrap: true,
-                                                        padding:
-                                                            const EdgeInsets
-                                                                .fromLTRB(
-                                                          0,
-                                                          10,
-                                                          0,
-                                                          10,
-                                                        ),
-                                                        itemCount:
-                                                            languages.length,
-                                                        itemBuilder:
-                                                            (context, idx) {
-                                                          return CheckboxListTile(
-                                                            activeColor:
-                                                                Theme.of(
-                                                              context,
-                                                            )
-                                                                    .colorScheme
-                                                                    .secondary,
-                                                            side:
-                                                                const BorderSide(
-                                                              color: Colors
-                                                                  .white70,
-                                                            ),
-                                                            value: checked
-                                                                .contains(
-                                                              languages[idx],
-                                                            ),
-                                                            title: Text(
-                                                              languages[idx],
-                                                              style:
-                                                                  const TextStyle(
-                                                                color: Colors
-                                                                    .white,
-                                                              ),
-                                                            ),
-                                                            onChanged: (
-                                                              bool? value,
-                                                            ) {
-                                                              value!
-                                                                  ? checked.add(
-                                                                      languages[
-                                                                          idx],
-                                                                    )
-                                                                  : checked
-                                                                      .remove(
-                                                                      languages[
-                                                                          idx],
-                                                                    );
-                                                              setStt(() {});
-                                                            },
-                                                          );
-                                                        },
-                                                      ),
-                                                    ),
-                                                    Row(
-                                                      mainAxisAlignment:
-                                                          MainAxisAlignment.end,
-                                                      children: [
-                                                        TextButton(
-                                                          style: TextButton
-                                                              .styleFrom(
-                                                            foregroundColor:
-                                                                Theme.of(
-                                                              context,
-                                                            )
-                                                                    .colorScheme
-                                                                    .secondary,
-                                                          ),
-                                                          onPressed: () {
-                                                            Navigator.pop(
-                                                              context,
-                                                            );
-                                                          },
-                                                          child: Text(
-                                                            AppLocalizations.of(
-                                                              context,
-                                                            )!
-                                                                .cancel,
-                                                          ),
-                                                        ),
-                                                        TextButton(
-                                                          style: TextButton
-                                                              .styleFrom(
-                                                            foregroundColor:
-                                                                Theme.of(
-                                                              context,
-                                                            )
-                                                                    .colorScheme
-                                                                    .secondary,
-                                                          ),
-                                                          onPressed: () {
-                                                            setState(() {
-                                                              preferredLanguage =
-                                                                  checked;
-                                                              Navigator.pop(
-                                                                context,
-                                                              );
-                                                              Hive.box(
-                                                                'settings',
-                                                              ).put(
-                                                                'preferredLanguage',
-                                                                checked,
-                                                              );
-                                                            });
-                                                            if (preferredLanguage
-                                                                .isEmpty) {
-                                                              ShowSnackBar()
-                                                                  .showSnackBar(
-                                                                context,
-                                                                AppLocalizations
-                                                                        .of(
-                                                                  context,
-                                                                )!
-                                                                    .noLangSelected,
-                                                              );
-                                                            }
-                                                          },
-                                                          child: Text(
-                                                            AppLocalizations.of(
-                                                              context,
-                                                            )!
-                                                                .ok,
-                                                            style:
-                                                                const TextStyle(
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w600,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ],
-                                                ),
-                                              );
-                                            },
-                                          );
-                                        },
-                                      );
-                                    },
+                              Text(
+                                'Select Languages',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: EclipseColors.textPrimary(context),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: EclipseColors.accentBg(context),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  'Multi-select',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: EclipseColors.accent(context),
                                   ),
-                                  const SizedBox(
-                                    height: 20.0,
-                                  ),
-                                  GestureDetector(
-                                    onTap: () {
-                                      Navigator.popAndPushNamed(
-                                        context,
-                                        '/',
-                                      );
-                                    },
-                                    child: Container(
-                                      margin: const EdgeInsets.symmetric(
-                                        vertical: 10.0,
-                                      ),
-                                      height: 55.0,
-                                      decoration: BoxDecoration(
-                                        borderRadius:
-                                            BorderRadius.circular(10.0),
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .secondary,
-                                        boxShadow: const [
-                                          BoxShadow(
-                                            color: Colors.black26,
-                                            blurRadius: 5.0,
-                                            offset: Offset(0.0, 3.0),
-                                          )
-                                        ],
-                                      ),
-                                      child: Center(
-                                        child: Text(
-                                          AppLocalizations.of(context)!.finish,
-                                          style: const TextStyle(
-                                            color: Colors.black,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 20.0,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
                             ],
                           ),
-                          SizedBox(
-                            height: MediaQuery.of(context).size.height * 0.1,
+                          const SizedBox(height: 14),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: languages.map((lang) {
+                                final selected =
+                                    preferredLanguage.contains(lang);
+                                return InkWell(
+                                  borderRadius: BorderRadius.circular(999),
+                                  onTap: () => _toggleLanguage(lang),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 120),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: selected
+                                          ? EclipseColors.primaryCta(context)
+                                          : EclipseColors.card(context),
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: selected
+                                            ? EclipseColors.primaryCta(context)
+                                            : EclipseColors.border(context),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      lang,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: selected
+                                            ? EclipseColors.onPrimaryCta(
+                                                context,
+                                              )
+                                            : EclipseColors.textSecondary(
+                                                context,
+                                              ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
                           ),
                         ],
                       ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 54,
+                child: ElevatedButton(
+                  onPressed: () {
+                    if (preferredLanguage.isEmpty) {
+                      ShowSnackBar().showSnackBar(
+                        context,
+                        AppLocalizations.of(context)!.noLangSelected,
+                      );
+                      return;
+                    }
+                    Hive.box('settings')
+                        .put('preferredLanguage', preferredLanguage);
+                    Navigator.popAndPushNamed(context, '/');
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: EclipseColors.primaryCta(context),
+                    foregroundColor: EclipseColors.onPrimaryCta(context),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
                     ),
                   ),
-                ],
+                  child: Text(
+                    AppLocalizations.of(context)!.finish,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),

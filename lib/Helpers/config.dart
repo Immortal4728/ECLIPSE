@@ -9,7 +9,7 @@ class MyTheme with ChangeNotifier {
       Hive.box('settings').get('useSystemTheme', defaultValue: false) as bool;
 
   String accentColor =
-      Hive.box('settings').get('themeColor', defaultValue: 'Teal') as String;
+      Hive.box('settings').get('themeColor', defaultValue: 'Purple') as String;
   String canvasColor =
       Hive.box('settings').get('canvasColor', defaultValue: 'Grey') as String;
   String cardColor =
@@ -193,11 +193,15 @@ class MyTheme with ChangeNotifier {
       case 'Indigo':
         return Colors.indigoAccent[hue]!;
       case 'Purple':
-        return Colors.purpleAccent[hue]!;
+        return hue == 400
+            ? const Color(0xFF9855F5)
+            : Colors.purpleAccent[hue]!;
       case 'Deep Orange':
         return Colors.deepOrangeAccent[hue]!;
       case 'Deep Purple':
-        return Colors.deepPurpleAccent[hue]!;
+        return hue == 400
+            ? const Color(0xFFC6A5FF)
+            : Colors.deepPurpleAccent[hue]!;
       case 'Light Green':
         return Colors.lightGreenAccent[hue]!;
       case 'White':

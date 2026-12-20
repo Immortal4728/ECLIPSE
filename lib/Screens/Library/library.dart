@@ -1,11 +1,8 @@
-import 'dart:io';
-
 import 'package:blackhole/Screens/Library/liked.dart';
 import 'package:blackhole/Screens/LocalMusic/downed_songs.dart';
-import 'package:blackhole/Screens/LocalMusic/downed_songs_desktop.dart';
+import 'package:blackhole/theme/eclipse_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
-import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 
 class LibraryPage extends StatefulWidget {
   const LibraryPage({super.key});
@@ -15,143 +12,257 @@ class LibraryPage extends StatefulWidget {
 }
 
 class _LibraryPageState extends State<LibraryPage> {
+  void _openLocalTab(int tabIndex) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => DownloadedSongs(
+          showPlaylists: true,
+          initialTabIndex: tabIndex,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final double screenWidth = MediaQuery.of(context).size.width;
-    final bool rotated = MediaQuery.of(context).size.height < screenWidth;
-    return ListView(
-      physics: const BouncingScrollPhysics(),
-      children: [
-        AppBar(
-          title: Text(
-            AppLocalizations.of(context)!.library,
-            style: TextStyle(
-              color: Theme.of(context).iconTheme.color,
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 24),
+          children: [
+            EclipseHeader(
+              eyebrow: 'Offline & Device',
+              title: AppLocalizations.of(context)!.library,
             ),
-          ),
-          centerTitle: true,
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          automaticallyImplyLeading: false,
-          leading: rotated
-              ? null
-              : Builder(
-                  builder: (BuildContext context) {
-                    return Transform.rotate(
-                      angle: 22 / 7 * 2,
-                      child: IconButton(
-                        color: Theme.of(context).iconTheme.color,
-                        icon: const Icon(
-                          Icons.horizontal_split_rounded,
-                        ),
-                        onPressed: () {
-                          Scaffold.of(context).openDrawer();
-                        },
-                        tooltip: MaterialLocalizations.of(context)
-                            .openAppDrawerTooltip,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  EclipseCard(
+                    children: [
+                      _LibraryActionTile(
+                        icon: Icons.download_done_rounded,
+                        title: 'Downloaded & Local',
+                        subtitle: 'Offline & device tracks',
+                        onTap: () => Navigator.pushNamed(context, '/downloads'),
                       ),
-                    );
-                  },
-                ),
-        ),
-        LibraryTile(
-          title: AppLocalizations.of(context)!.nowPlaying,
-          icon: Icons.queue_music_rounded,
-          onTap: () {
-            Navigator.pushNamed(context, '/nowplaying');
-          },
-        ),
-        LibraryTile(
-          title: AppLocalizations.of(context)!.lastSession,
-          icon: Icons.history_rounded,
-          onTap: () {
-            Navigator.pushNamed(context, '/recent');
-          },
-        ),
-        LibraryTile(
-          title: AppLocalizations.of(context)!.favorites,
-          icon: Icons.favorite_rounded,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => LikedSongs(
-                  playlistName: 'Favorite Songs',
-                  showName: AppLocalizations.of(context)!.favSongs,
-                ),
-              ),
-            );
-          },
-        ),
-        LibraryTile(
-          title: AppLocalizations.of(context)!.myMusic,
-          icon: MdiIcons.folderMusic,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) =>
-                    (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
-                        ? const DownloadedSongsDesktop()
-                        : const DownloadedSongs(
-                            showPlaylists: true,
+                      Divider(
+                        height: 1,
+                        indent: 62,
+                        color: EclipseColors.border(context),
+                      ),
+                      _LibraryActionTile(
+                        icon: Icons.history_rounded,
+                        title: 'Listening History',
+                        subtitle: AppLocalizations.of(context)!.lastSession,
+                        onTap: () => Navigator.pushNamed(context, '/recent'),
+                      ),
+                      Divider(
+                        height: 1,
+                        indent: 62,
+                        color: EclipseColors.border(context),
+                      ),
+                      _LibraryActionTile(
+                        icon: Icons.favorite_rounded,
+                        title: AppLocalizations.of(context)!.favSongs,
+                        subtitle: AppLocalizations.of(context)!.favorites,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => LikedSongs(
+                              playlistName: 'Favorite Songs',
+                              showName: AppLocalizations.of(context)!.favSongs,
+                            ),
                           ),
+                        ),
+                      ),
+                      Divider(
+                        height: 1,
+                        indent: 62,
+                        color: EclipseColors.border(context),
+                      ),
+                      _LibraryActionTile(
+                        icon: Icons.queue_music_rounded,
+                        title: AppLocalizations.of(context)!.nowPlaying,
+                        subtitle: 'Queue shortcut',
+                        onTap: () =>
+                            Navigator.pushNamed(context, '/nowplaying'),
+                      ),
+                      Divider(
+                        height: 1,
+                        indent: 62,
+                        color: EclipseColors.border(context),
+                      ),
+                      _LibraryActionTile(
+                        icon: Icons.auto_graph_rounded,
+                        title: AppLocalizations.of(context)!.stats,
+                        subtitle: 'Your listening breakdown',
+                        onTap: () => Navigator.pushNamed(context, '/stats'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 28),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        AppLocalizations.of(context)!.myMusic,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: EclipseColors.textPrimary(context),
+                        ),
+                      ),
+                      Text(
+                        'Local MP3 Scanner',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: EclipseColors.textSecondary(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  GridView.count(
+                    crossAxisCount: 2,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: 2.5,
+                    children: [
+                      _LocalCategoryCard(
+                        icon: Icons.music_note_rounded,
+                        label: AppLocalizations.of(context)!.songs,
+                        onTap: () => _openLocalTab(0),
+                      ),
+                      _LocalCategoryCard(
+                        icon: Icons.album_rounded,
+                        label: AppLocalizations.of(context)!.albums,
+                        onTap: () => _openLocalTab(1),
+                      ),
+                      _LocalCategoryCard(
+                        icon: Icons.person_rounded,
+                        label: AppLocalizations.of(context)!.artists,
+                        onTap: () => _openLocalTab(2),
+                      ),
+                      _LocalCategoryCard(
+                        icon: Icons.category_rounded,
+                        label: AppLocalizations.of(context)!.genres,
+                        onTap: () => _openLocalTab(3),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            );
-          },
+            ),
+          ],
         ),
-        LibraryTile(
-          title: AppLocalizations.of(context)!.downs,
-          icon: Icons.download_done_rounded,
-          onTap: () {
-            Navigator.pushNamed(context, '/downloads');
-          },
-        ),
-        LibraryTile(
-          title: AppLocalizations.of(context)!.playlists,
-          icon: Icons.playlist_play_rounded,
-          onTap: () {
-            Navigator.pushNamed(context, '/playlists');
-          },
-        ),
-        LibraryTile(
-          title: AppLocalizations.of(context)!.stats,
-          icon: Icons.auto_graph_rounded,
-          onTap: () {
-            Navigator.pushNamed(context, '/stats');
-          },
-        ),
-      ],
+      ),
     );
   }
 }
 
-class LibraryTile extends StatelessWidget {
-  const LibraryTile({
-    super.key,
+class _LibraryActionTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _LibraryActionTile({
     required this.icon,
     required this.title,
+    required this.subtitle,
     required this.onTap,
   });
-
-  final String title;
-  final IconData icon;
-  final Function() onTap;
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
+      onTap: onTap,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      leading: Icon(
+        icon,
+        color: EclipseColors.accent(context),
+        size: 22,
+      ),
       title: Text(
         title,
         style: TextStyle(
-          color: Theme.of(context).iconTheme.color,
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: EclipseColors.textPrimary(context),
         ),
       ),
-      leading: Icon(
-        icon,
-        color: Theme.of(context).iconTheme.color,
+      subtitle: Text(
+        subtitle,
+        style: TextStyle(
+          fontSize: 12,
+          color: EclipseColors.textSecondary(context),
+        ),
       ),
-      onTap: onTap,
+      trailing: Icon(
+        Icons.chevron_right_rounded,
+        color: EclipseColors.textSecondary(context),
+        size: 20,
+      ),
+    );
+  }
+}
+
+class _LocalCategoryCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _LocalCategoryCard({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: EclipseColors.cardElevated(context),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: EclipseColors.border(context)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                color: EclipseColors.accent(context),
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: EclipseColors.textPrimary(context),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

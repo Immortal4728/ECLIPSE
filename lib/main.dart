@@ -18,6 +18,7 @@ import 'package:blackhole/Screens/Library/stats.dart';
 import 'package:blackhole/Screens/Login/auth.dart';
 import 'package:blackhole/Screens/Login/pref.dart';
 import 'package:blackhole/Screens/Player/audioplayer.dart';
+import 'package:blackhole/Screens/Settings/backup_and_restore.dart';
 import 'package:blackhole/Screens/Settings/new_settings_page.dart';
 import 'package:blackhole/Services/audio_service.dart';
 import 'package:blackhole/theme/app_theme.dart';
@@ -302,6 +303,7 @@ class _MyAppState extends State<MyApp> {
           '/recent': (context) => RecentlyPlayed(),
           '/downloads': (context) => const Downloads(),
           '/stats': (context) => const Stats(),
+          '/backup': (context) => const BackupAndRestorePage(),
         },
         navigatorKey: navigatorKey,
         onGenerateRoute: (RouteSettings settings) {

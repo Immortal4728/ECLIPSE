@@ -1,7 +1,5 @@
-import 'dart:io';
-import 'dart:math';
-
 import 'package:blackhole/CustomWidgets/custom_physics.dart';
+import 'package:blackhole/CustomWidgets/equalizer.dart';
 import 'package:blackhole/CustomWidgets/gradient_containers.dart';
 import 'package:blackhole/CustomWidgets/miniplayer.dart';
 import 'package:blackhole/CustomWidgets/snackbar.dart';
@@ -13,18 +11,15 @@ import 'package:blackhole/Helpers/update.dart';
 import 'package:blackhole/Screens/Home/saavn.dart';
 import 'package:blackhole/Screens/Library/library.dart';
 import 'package:blackhole/Screens/Library/playlists.dart';
-import 'package:blackhole/Screens/LocalMusic/downed_songs.dart';
-import 'package:blackhole/Screens/LocalMusic/downed_songs_desktop.dart';
 import 'package:blackhole/Screens/Search/search.dart';
 import 'package:blackhole/Screens/Settings/new_settings_page.dart';
 import 'package:blackhole/Services/ext_storage_provider.dart';
+import 'package:blackhole/theme/eclipse_tokens.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:salomon_bottom_bar/salomon_bottom_bar.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class HomePage extends StatefulWidget {
@@ -34,6 +29,9 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final ValueNotifier<int> _selectedIndex = ValueNotifier<int>(0);
+  final ScrollController _scrollController = ScrollController();
+  final PageController _pageController = PageController();
+
   bool checked = false;
   String? appVersion;
   String name =
@@ -42,34 +40,27 @@ class _HomePageState extends State<HomePage> {
       Hive.box('settings').get('checkUpdate', defaultValue: false) as bool;
   bool autoBackup =
       Hive.box('settings').get('autoBackup', defaultValue: false) as bool;
-  List sectionsToShow = Hive.box('settings').get(
-    'sectionsToShow',
-    defaultValue: ['Home', 'Search', 'Playlists', 'Library'],
-  ) as List;
   DateTime? backButtonPressTime;
 
   void callback() {
-    sectionsToShow = Hive.box('settings').get(
-      'sectionsToShow',
-      defaultValue: ['Home', 'Top Charts', 'YouTube', 'Library'],
-    ) as List;
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   void _onItemTapped(int index) {
     _selectedIndex.value = index;
-    _pageController.jumpToPage(
-      index,
-    );
+    _pageController.jumpToPage(index);
   }
 
   Future<bool> handleWillPop(BuildContext context) async {
+    if (_selectedIndex.value != 0) {
+      _onItemTapped(0);
+      return false;
+    }
     final now = DateTime.now();
-    final backButtonHasNotBeenPressedOrSnackBarHasBeenClosed =
-        backButtonPressTime == null ||
-            now.difference(backButtonPressTime!) > const Duration(seconds: 3);
+    final expired = backButtonPressTime == null ||
+        now.difference(backButtonPressTime!) > const Duration(seconds: 3);
 
-    if (backButtonHasNotBeenPressedOrSnackBarHasBeenClosed) {
+    if (expired) {
       backButtonPressTime = now;
       ShowSnackBar().showSnackBar(
         context,
@@ -90,21 +81,8 @@ class _HomePageState extends State<HomePage> {
 
         if (checkUpdate) {
           GitHub.getLatestVersion().then((String version) async {
-            if (compareVersion(
-              version,
-              appVersion!,
-            )) {
-              // List? abis =
-              //     await Hive.box('settings').get('supportedAbis') as List?;
-
-              // if (abis == null) {
-              //   final DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
-              //   final AndroidDeviceInfo androidDeviceInfo =
-              //       await deviceInfo.androidInfo;
-              //   abis = androidDeviceInfo.supportedAbis;
-              //   await Hive.box('settings').put('supportedAbis', abis);
-              // }
-
+            if (compareVersion(version, appVersion!)) {
+              if (!mounted) return;
               ShowSnackBar().showSnackBar(
                 context,
                 AppLocalizations.of(context)!.updateAvailable,
@@ -115,7 +93,9 @@ class _HomePageState extends State<HomePage> {
                   onPressed: () {
                     Navigator.pop(context);
                     launchUrl(
-                      Uri.parse('https://github.com/Immortal4728/Eclipse/releases'),
+                      Uri.parse(
+                        'https://github.com/Immortal4728/ECLIPSE/releases',
+                      ),
                       mode: LaunchMode.externalApplication,
                     );
                   },
@@ -125,41 +105,20 @@ class _HomePageState extends State<HomePage> {
           });
         }
         if (autoBackup) {
-          final List<String> checked = [
-            AppLocalizations.of(
-              context,
-            )!
-                .settings,
-            AppLocalizations.of(
-              context,
-            )!
-                .downs,
-            AppLocalizations.of(
-              context,
-            )!
-                .playlists,
+          final List<String> checkedBoxes = [
+            AppLocalizations.of(context)!.settings,
+            AppLocalizations.of(context)!.downs,
+            AppLocalizations.of(context)!.playlists,
           ];
           final List playlistNames = Hive.box('settings').get(
             'playlistNames',
             defaultValue: ['Favorite Songs'],
           ) as List;
           final Map<String, List> boxNames = {
-            AppLocalizations.of(
-              context,
-            )!
-                .settings: ['settings'],
-            AppLocalizations.of(
-              context,
-            )!
-                .cache: ['cache'],
-            AppLocalizations.of(
-              context,
-            )!
-                .downs: ['downloads'],
-            AppLocalizations.of(
-              context,
-            )!
-                .playlists: playlistNames,
+            AppLocalizations.of(context)!.settings: ['settings'],
+            AppLocalizations.of(context)!.cache: ['cache'],
+            AppLocalizations.of(context)!.downs: ['downloads'],
+            AppLocalizations.of(context)!.playlists: playlistNames,
           };
           final String autoBackPath = Hive.box('settings').get(
             'autoBackPath',
@@ -173,7 +132,7 @@ class _HomePageState extends State<HomePage> {
               Hive.box('settings').put('autoBackPath', value);
               createBackup(
                 context,
-                checked,
+                checkedBoxes,
                 boxNames,
                 path: value,
                 fileName: 'Eclipse_AutoBackup',
@@ -183,10 +142,10 @@ class _HomePageState extends State<HomePage> {
           } else {
             createBackup(
               context,
-              checked,
+              checkedBoxes,
               boxNames,
               path: autoBackPath,
-              fileName: 'BlackHole_AutoBackup',
+              fileName: 'Eclipse_AutoBackup',
               showDialog: false,
             );
           }
@@ -199,24 +158,15 @@ class _HomePageState extends State<HomePage> {
         Hive.box('settings').put('proxyPort', 8080);
       }
       downloadChecker();
-      return const SizedBox();
-    } else {
-      return const SizedBox();
     }
-  }
-
-  final ScrollController _scrollController = ScrollController();
-  final PageController _pageController = PageController();
-
-  @override
-  void initState() {
-    super.initState();
+    return const SizedBox();
   }
 
   @override
   void dispose() {
     _pageController.dispose();
     _scrollController.dispose();
+    _selectedIndex.dispose();
     super.dispose();
   }
 
@@ -224,318 +174,74 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final double screenWidth = MediaQuery.of(context).size.width;
     final bool rotated = MediaQuery.of(context).size.height < screenWidth;
+
     return GradientContainer(
       child: Scaffold(
         resizeToAvoidBottomInset: false,
         backgroundColor: Colors.transparent,
-        drawer: Drawer(
-          child: GradientContainer(
-            child: CustomScrollView(
-              shrinkWrap: true,
-              physics: const BouncingScrollPhysics(),
-              slivers: [
-                SliverAppBar(
-                  backgroundColor: Colors.transparent,
-                  automaticallyImplyLeading: false,
-                  elevation: 0,
-                  stretch: true,
-                  expandedHeight: MediaQuery.of(context).size.height * 0.2,
-                  flexibleSpace: FlexibleSpaceBar(
-                    title: RichText(
-                      text: TextSpan(
-                        text: AppLocalizations.of(context)!.appTitle,
-                        style: const TextStyle(
-                          fontSize: 30.0,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        children: <TextSpan>[
-                          TextSpan(
-                            text: appVersion == null ? '' : '\nv$appVersion',
-                            style: const TextStyle(
-                              fontSize: 7.0,
-                            ),
-                          ),
-                        ],
-                      ),
-                      textAlign: TextAlign.end,
-                    ),
-                    titlePadding: const EdgeInsets.only(bottom: 40.0),
-                    centerTitle: true,
-                    background: ShaderMask(
-                      shaderCallback: (rect) {
-                        return LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.black.withOpacity(0.8),
-                            Colors.black.withOpacity(0.1),
-                          ],
-                        ).createShader(
-                          Rect.fromLTRB(0, 0, rect.width, rect.height),
-                        );
-                      },
-                      blendMode: BlendMode.dstIn,
-                      child: Image(
-                        fit: BoxFit.cover,
-                        alignment: Alignment.topCenter,
-                        image: AssetImage(
-                          Theme.of(context).brightness == Brightness.dark
-                              ? 'assets/header-dark.jpg'
-                              : 'assets/header.jpg',
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                SliverList(
-                  delegate: SliverChildListDelegate(
-                    [
-                      ListTile(
-                        title: ValueListenableBuilder(
-                          valueListenable: _selectedIndex,
-                          builder: (context, value, Widget? child) => Text(
-                            AppLocalizations.of(context)!.home,
-                            style: _selectedIndex.value == 0
-                                ? TextStyle(
-                                    color:
-                                        Theme.of(context).colorScheme.secondary,
-                                  )
-                                : null,
-                          ),
-                        ),
-                        contentPadding:
-                            const EdgeInsets.symmetric(horizontal: 20.0),
-                        leading: ValueListenableBuilder(
-                          valueListenable: _selectedIndex,
-                          builder: (context, value, Widget? child) => Icon(
-                            Icons.home_rounded,
-                            color: _selectedIndex.value == 0
-                                ? Theme.of(context).colorScheme.secondary
-                                : null,
-                          ),
-                        ),
-                        selected: _selectedIndex.value == 0,
-                        onTap: () {
-                          Navigator.pop(context);
-                          if (_selectedIndex.value != 0) {
-                            _onItemTapped(0);
-                          }
-                        },
-                      ),
-                      ListTile(
-                        title: Text(AppLocalizations.of(context)!.myMusic),
-                        contentPadding:
-                            const EdgeInsets.symmetric(horizontal: 20.0),
-                        leading: Icon(
-                          MdiIcons.folderMusic,
-                          color: Theme.of(context).iconTheme.color,
-                        ),
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => (Platform.isWindows ||
-                                      Platform.isLinux ||
-                                      Platform.isMacOS)
-                                  ? const DownloadedSongsDesktop()
-                                  : const DownloadedSongs(
-                                      showPlaylists: true,
-                                    ),
-                            ),
-                          );
-                        },
-                      ),
-                      ListTile(
-                        title: Text(AppLocalizations.of(context)!.downs),
-                        contentPadding:
-                            const EdgeInsets.symmetric(horizontal: 20.0),
-                        leading: Icon(
-                          Icons.download_done_rounded,
-                          color: Theme.of(context).iconTheme.color,
-                        ),
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.pushNamed(context, '/downloads');
-                        },
-                      ),
-                      ListTile(
-                        title: Text(AppLocalizations.of(context)!.playlists),
-                        contentPadding:
-                            const EdgeInsets.symmetric(horizontal: 20.0),
-                        leading: Icon(
-                          Icons.playlist_play_rounded,
-                          color: Theme.of(context).iconTheme.color,
-                        ),
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.pushNamed(context, '/playlists');
-                        },
-                      ),
-                      ListTile(
-                        title: ValueListenableBuilder(
-                          valueListenable: _selectedIndex,
-                          builder: (context, value, Widget? child) => Text(
-                            AppLocalizations.of(context)!.settings,
-                            style: sectionsToShow.contains('Settings') &&
-                                    _selectedIndex.value == 3
-                                ? TextStyle(
-                                    color:
-                                        Theme.of(context).colorScheme.secondary,
-                                  )
-                                : null,
-                          ),
-                        ),
-                        contentPadding:
-                            const EdgeInsets.symmetric(horizontal: 20.0),
-                        leading: ValueListenableBuilder(
-                          valueListenable: _selectedIndex,
-                          builder: (context, value, Widget? child) => Icon(
-                            Icons
-                                .settings_rounded, // miscellaneous_services_rounded,
-                            color: sectionsToShow.contains('Settings') &&
-                                    _selectedIndex.value == 3
-                                ? Theme.of(context).colorScheme.secondary
-                                : null,
-                          ),
-                        ),
-                        selected: _selectedIndex.value == 3,
-                        onTap: () {
-                          Navigator.pop(context);
-                          if (sectionsToShow.contains('Settings')) {
-                            if (_selectedIndex.value != 3) {
-                              _onItemTapped(3);
-                            }
-                          } else {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    NewSettingsPage(callback: callback),
-                              ),
-                            );
-                          }
-                        },
-                      ),
-                      ListTile(
-                        title: Text(AppLocalizations.of(context)!.about),
-                        contentPadding:
-                            const EdgeInsets.symmetric(horizontal: 20.0),
-                        leading: Icon(
-                          Icons.info_outline_rounded,
-                          color: Theme.of(context).iconTheme.color,
-                        ),
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.pushNamed(context, '/about');
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Column(
-                    children: <Widget>[
-                      const Spacer(),
-                      SafeArea(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(5, 30, 5, 20),
-                          child: Center(
-                            child: Text(
-                              AppLocalizations.of(context)!.madeBy,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
         body: WillPopScope(
           onWillPop: () => handleWillPop(context),
           child: SafeArea(
+            bottom: false,
             child: Row(
               children: [
                 if (rotated)
-                  ValueListenableBuilder(
+                  ValueListenableBuilder<int>(
                     valueListenable: _selectedIndex,
-                    builder:
-                        (BuildContext context, int indexValue, Widget? child) {
+                    builder: (context, indexValue, _) {
                       return NavigationRail(
-                        minWidth: 70.0,
+                        minWidth: 72.0,
                         groupAlignment: 0.0,
-                        backgroundColor:
-                            // Colors.transparent,
-                            Theme.of(context).cardColor,
+                        backgroundColor: EclipseColors.navBg(context),
                         selectedIndex: indexValue,
-                        onDestinationSelected: (int index) {
-                          _onItemTapped(index);
-                        },
-                        labelType: screenWidth > 1050
-                            ? NavigationRailLabelType.selected
-                            : NavigationRailLabelType.none,
+                        onDestinationSelected: _onItemTapped,
+                        labelType: screenWidth > 950
+                            ? NavigationRailLabelType.all
+                            : NavigationRailLabelType.selected,
                         selectedLabelTextStyle: TextStyle(
-                          color: Theme.of(context).colorScheme.secondary,
+                          color: EclipseColors.accent(context),
                           fontWeight: FontWeight.w600,
+                          fontSize: 11,
                         ),
                         unselectedLabelTextStyle: TextStyle(
-                          color: Theme.of(context).iconTheme.color,
+                          color: EclipseColors.textSecondary(context),
+                          fontSize: 11,
                         ),
-                        selectedIconTheme: Theme.of(context).iconTheme.copyWith(
-                              color: Theme.of(context).colorScheme.secondary,
-                            ),
-                        unselectedIconTheme: Theme.of(context).iconTheme,
-                        useIndicator: screenWidth < 1050,
-                        indicatorColor: Theme.of(context)
-                            .colorScheme
-                            .secondary
-                            .withOpacity(0.2),
-                        leading: Builder(
-                          builder: (context) => Transform.rotate(
-                            angle: 22 / 7 * 2,
-                            child: IconButton(
-                              icon: const Icon(
-                                Icons.horizontal_split_rounded,
-                              ),
-                              // color: Theme.of(context).iconTheme.color,
-                              onPressed: () {
-                                Scaffold.of(context).openDrawer();
-                              },
-                              tooltip: MaterialLocalizations.of(context)
-                                  .openAppDrawerTooltip,
-                            ),
-                          ),
+                        selectedIconTheme: IconThemeData(
+                          color: EclipseColors.accent(context),
                         ),
+                        unselectedIconTheme: IconThemeData(
+                          color: EclipseColors.textSecondary(context),
+                        ),
+                        useIndicator: true,
+                        indicatorColor: EclipseColors.accentBg(context),
                         destinations: [
                           NavigationRailDestination(
-                            icon: const Icon(Icons.home_rounded),
+                            icon: const Icon(Icons.home_outlined),
+                            selectedIcon: const Icon(Icons.home_rounded),
                             label: Text(AppLocalizations.of(context)!.home),
                           ),
                           NavigationRailDestination(
-                            icon: const Icon(CupertinoIcons.search),
-                            label: Text(AppLocalizations.of(context)!.search),
+                            icon: const Icon(Icons.graphic_eq_rounded),
+                            label:
+                                Text(AppLocalizations.of(context)!.equalizer),
                           ),
                           NavigationRailDestination(
-                            icon: const Icon(Icons.playlist_play_rounded),
-                            label: Text(AppLocalizations.of(context)!.playlists),
+                            icon: const Icon(Icons.queue_music_rounded),
+                            label:
+                                Text(AppLocalizations.of(context)!.playlists),
                           ),
                           NavigationRailDestination(
-                            icon: const Icon(Icons.my_library_music_rounded),
+                            icon: const Icon(Icons.library_music_outlined),
+                            selectedIcon:
+                                const Icon(Icons.library_music_rounded),
                             label: Text(AppLocalizations.of(context)!.library),
                           ),
-                          if (sectionsToShow.contains('Settings'))
-                            NavigationRailDestination(
-                              icon: const Icon(Icons.settings_rounded),
-                              label: Text(
-                                AppLocalizations.of(context)!.settings,
-                              ),
-                            ),
+                          NavigationRailDestination(
+                            icon: const Icon(Icons.settings_outlined),
+                            selectedIcon: const Icon(Icons.settings_rounded),
+                            label: Text(AppLocalizations.of(context)!.settings),
+                          ),
                         ],
                       );
                     },
@@ -551,252 +257,128 @@ class _HomePageState extends State<HomePage> {
                           },
                           controller: _pageController,
                           children: [
+                            // Tab 0: Home & Discovery
                             Stack(
                               children: [
                                 checkVersion(),
                                 NestedScrollView(
                                   physics: const BouncingScrollPhysics(),
                                   controller: _scrollController,
-                                  headerSliverBuilder: (
-                                    BuildContext context,
-                                    bool innerBoxScrolled,
-                                  ) {
-                                    return <Widget>[
-                                      SliverAppBar(
-                                        expandedHeight: 135,
-                                        backgroundColor: Colors.transparent,
-                                        elevation: 0,
-                                        // pinned: true,
-                                        toolbarHeight: 65,
-                                        // floating: true,
-                                        automaticallyImplyLeading: false,
-                                        flexibleSpace: LayoutBuilder(
-                                          builder: (
-                                            BuildContext context,
-                                            BoxConstraints constraints,
-                                          ) {
-                                            return FlexibleSpaceBar(
-                                              // collapseMode: CollapseMode.parallax,
-                                              background: GestureDetector(
-                                                onTap: () async {
-                                                  await showTextInputDialog(
-                                                    context: context,
-                                                    title: 'Name',
-                                                    initialText: name,
-                                                    keyboardType:
-                                                        TextInputType.name,
-                                                    onSubmitted: (value) {
-                                                      Hive.box('settings').put(
-                                                        'name',
-                                                        value.trim(),
-                                                      );
-                                                      name = value.trim();
-                                                      Navigator.pop(context);
-                                                    },
-                                                  );
-                                                  setState(() {});
-                                                },
-                                                child: Column(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: <Widget>[
-                                                    const SizedBox(
-                                                      height: 60,
-                                                    ),
-                                                    Row(
-                                                      children: [
-                                                        Padding(
-                                                          padding:
-                                                              const EdgeInsets
-                                                                  .only(
-                                                            left: 15.0,
-                                                          ),
-                                                          child: Text(
-                                                            AppLocalizations.of(
-                                                              context,
-                                                            )!
-                                                                .homeGreet,
-                                                            style: TextStyle(
-                                                              letterSpacing: 2,
-                                                              color: Theme.of(
-                                                                context,
-                                                              )
-                                                                  .colorScheme
-                                                                  .secondary,
-                                                              fontSize: 30,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .bold,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                    Padding(
-                                                      padding:
-                                                          const EdgeInsets.only(
-                                                        left: 15.0,
-                                                      ),
-                                                      child: Row(
-                                                        crossAxisAlignment:
-                                                            CrossAxisAlignment
-                                                                .end,
-                                                        children: [
-                                                          ValueListenableBuilder(
-                                                            valueListenable:
-                                                                Hive.box(
-                                                              'settings',
-                                                            ).listenable(),
-                                                            builder: (
-                                                              BuildContext
-                                                                  context,
-                                                              Box box,
-                                                              Widget? child,
-                                                            ) {
-                                                              return Text(
-                                                                (box.get('name') ==
-                                                                            null ||
-                                                                        box.get('name') ==
-                                                                            '')
-                                                                    ? 'Guest'
-                                                                    : box
-                                                                        .get(
-                                                                          'name',
-                                                                        )
-                                                                        .split(
-                                                                          ' ',
-                                                                        )[0]
-                                                                        .toString(),
-                                                                style:
-                                                                    const TextStyle(
-                                                                  letterSpacing:
-                                                                      2,
-                                                                  fontSize: 20,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w500,
-                                                                ),
-                                                              );
-                                                            },
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
+                                  headerSliverBuilder: (context, _) {
+                                    return [
+                                      SliverToBoxAdapter(
+                                        child: GestureDetector(
+                                          onTap: () async {
+                                            await showTextInputDialog(
+                                              context: context,
+                                              title: 'Name',
+                                              initialText: name,
+                                              keyboardType: TextInputType.name,
+                                              onSubmitted: (value) {
+                                                Hive.box('settings').put(
+                                                  'name',
+                                                  value.trim(),
+                                                );
+                                                name = value.trim();
+                                                Navigator.pop(context);
+                                              },
                                             );
+                                            if (mounted) setState(() {});
                                           },
+                                          child: ValueListenableBuilder(
+                                            valueListenable:
+                                                Hive.box('settings')
+                                                    .listenable(),
+                                            builder: (context, Box box, _) {
+                                              final rawName =
+                                                  box.get('name')?.toString() ??
+                                                      '';
+                                              final firstName = rawName
+                                                      .trim()
+                                                      .isEmpty
+                                                  ? 'Guest'
+                                                  : rawName
+                                                      .trim()
+                                                      .split(' ')
+                                                      .first;
+                                              return EclipseHeader(
+                                                eyebrow: 'Listen Now',
+                                                title: 'Hi There, $firstName',
+                                              );
+                                            },
+                                          ),
                                         ),
                                       ),
                                       SliverAppBar(
                                         automaticallyImplyLeading: false,
                                         pinned: true,
-                                        backgroundColor: Colors.transparent,
+                                        backgroundColor:
+                                            EclipseColors.bg(context)
+                                                .withOpacity(0.92),
                                         elevation: 0,
-                                        stretch: true,
-                                        toolbarHeight: 65,
-                                        title: Align(
-                                          alignment: Alignment.centerRight,
-                                          child: AnimatedBuilder(
-                                            animation: _scrollController,
-                                            builder: (context, child) {
-                                              return GestureDetector(
-                                                child: AnimatedContainer(
-                                                  width: (!_scrollController
-                                                              .hasClients ||
-                                                          _scrollController
-                                                                  // ignore: invalid_use_of_protected_member
-                                                                  .positions
-                                                                  .length >
-                                                              1)
-                                                      ? MediaQuery.of(context)
-                                                          .size
-                                                          .width
-                                                      : max(
-                                                          MediaQuery.of(context)
-                                                                  .size
-                                                                  .width -
-                                                              _scrollController
-                                                                  .offset
-                                                                  .roundToDouble(),
-                                                          MediaQuery.of(context)
-                                                                  .size
-                                                                  .width -
-                                                              (rotated
-                                                                  ? 0
-                                                                  : 75),
-                                                        ),
-                                                  height: 55.0,
-                                                  duration: const Duration(
-                                                    milliseconds: 150,
-                                                  ),
-                                                  padding:
-                                                      const EdgeInsets.all(2.0),
-                                                  // margin: EdgeInsets.zero,
-                                                  decoration: BoxDecoration(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                      10.0,
-                                                    ),
-                                                    color: Theme.of(context)
-                                                        .cardColor,
-                                                    boxShadow: const [
-                                                      BoxShadow(
-                                                        color: Colors.black26,
-                                                        blurRadius: 5.0,
-                                                        offset:
-                                                            Offset(1.5, 1.5),
-                                                        // shadow direction: bottom right
-                                                      )
-                                                    ],
-                                                  ),
-                                                  child: Row(
-                                                    children: [
-                                                      const SizedBox(
-                                                        width: 10.0,
-                                                      ),
-                                                      Icon(
-                                                        CupertinoIcons.search,
-                                                        color: Theme.of(context)
-                                                            .colorScheme
-                                                            .secondary,
-                                                      ),
-                                                      const SizedBox(
-                                                        width: 10.0,
-                                                      ),
-                                                      Text(
-                                                        AppLocalizations.of(
-                                                          context,
-                                                        )!
-                                                            .searchText,
-                                                        style: TextStyle(
-                                                          fontSize: 16.0,
-                                                          color:
-                                                              Theme.of(context)
-                                                                  .textTheme
-                                                                  .bodySmall!
-                                                                  .color,
-                                                          fontWeight:
-                                                              FontWeight.normal,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                                onTap: () => Navigator.push(
+                                        toolbarHeight: 66,
+                                        titleSpacing: 20,
+                                        title: GestureDetector(
+                                          onTap: () => Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (context) =>
+                                                  const SearchPage(
+                                                query: '',
+                                                fromHome: true,
+                                                autofocus: true,
+                                              ),
+                                            ),
+                                          ),
+                                          child: Container(
+                                            height: 48,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 16,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: EclipseColors.cardElevated(
+                                                context,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                              border: Border.all(
+                                                color: EclipseColors.border(
                                                   context,
-                                                  MaterialPageRoute(
-                                                    builder: (context) =>
-                                                        const SearchPage(
-                                                      query: '',
-                                                      fromHome: true,
-                                                      autofocus: true,
+                                                ),
+                                              ),
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Icon(
+                                                  CupertinoIcons.search,
+                                                  size: 19,
+                                                  color: EclipseColors.accent(
+                                                    context,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 10),
+                                                Expanded(
+                                                  child: Text(
+                                                    AppLocalizations.of(
+                                                      context,
+                                                    )!
+                                                        .searchText,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 14,
+                                                      fontWeight:
+                                                          FontWeight.w400,
+                                                      color: EclipseColors
+                                                          .textSecondary(
+                                                        context,
+                                                      ),
                                                     ),
                                                   ),
                                                 ),
-                                              );
-                                            },
+                                              ],
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -804,46 +386,20 @@ class _HomePageState extends State<HomePage> {
                                   },
                                   body: SaavnHomePage(),
                                 ),
-                                if (!rotated)
-                                  Builder(
-                                    builder: (context) => Padding(
-                                      padding: const EdgeInsets.only(
-                                        top: 8.0,
-                                        left: 4.0,
-                                      ),
-                                      child: Transform.rotate(
-                                        angle: 22 / 7 * 2,
-                                        child: IconButton(
-                                          icon: const Icon(
-                                            Icons.horizontal_split_rounded,
-                                          ),
-                                          // color: Theme.of(context).iconTheme.color,
-                                          onPressed: () {
-                                            Scaffold.of(context).openDrawer();
-                                          },
-                                          tooltip:
-                                              MaterialLocalizations.of(context)
-                                                  .openAppDrawerTooltip,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
                               ],
                             ),
-                            const SearchPage(
-                              query: '',
-                              fromHome: true,
-                              autofocus: false,
-                              isTab: true,
-                            ),
+                            // Tab 1: Equalizer
+                            const EqualizerPage(),
+                            // Tab 2: Playlists
                             const PlaylistScreen(isTab: true),
+                            // Tab 3: Library
                             const LibraryPage(),
-                            if (sectionsToShow.contains('Settings'))
-                              NewSettingsPage(callback: callback),
+                            // Tab 4: Settings (includes About)
+                            NewSettingsPage(callback: callback),
                           ],
                         ),
                       ),
-                      MiniPlayer()
+                      MiniPlayer(),
                     ],
                   ),
                 ),
@@ -853,59 +409,114 @@ class _HomePageState extends State<HomePage> {
         ),
         bottomNavigationBar: rotated
             ? null
-            : SafeArea(
-                child: ValueListenableBuilder(
-                  valueListenable: _selectedIndex,
-                  builder:
-                      (BuildContext context, int indexValue, Widget? child) {
-                    return AnimatedContainer(
-                      duration: const Duration(milliseconds: 100),
-                      height: 60,
-                      child: SalomonBottomBar(
-                        currentIndex: indexValue,
-                        onTap: (index) {
-                          _onItemTapped(index);
-                        },
-                        items: [
-                          SalomonBottomBarItem(
-                            icon: const Icon(Icons.home_rounded),
-                            title: Text(AppLocalizations.of(context)!.home),
-                            selectedColor:
-                                Theme.of(context).colorScheme.secondary,
-                          ),
-                          SalomonBottomBarItem(
-                            icon: const Icon(CupertinoIcons.search),
-                            title: Text(AppLocalizations.of(context)!.search),
-                            selectedColor:
-                                Theme.of(context).colorScheme.secondary,
-                          ),
-                          SalomonBottomBarItem(
-                            icon: const Icon(Icons.playlist_play_rounded),
-                            title:
-                                Text(AppLocalizations.of(context)!.playlists),
-                            selectedColor:
-                                Theme.of(context).colorScheme.secondary,
-                          ),
-                          SalomonBottomBarItem(
-                            icon: const Icon(Icons.my_library_music_rounded),
-                            title: Text(AppLocalizations.of(context)!.library),
-                            selectedColor:
-                                Theme.of(context).colorScheme.secondary,
-                          ),
-                          if (sectionsToShow.contains('Settings'))
-                            SalomonBottomBarItem(
-                              icon: const Icon(Icons.settings_rounded),
-                              title:
-                                  Text(AppLocalizations.of(context)!.settings),
-                              selectedColor:
-                                  Theme.of(context).colorScheme.secondary,
-                            ),
-                        ],
+            : ValueListenableBuilder<int>(
+                valueListenable: _selectedIndex,
+                builder: (context, indexValue, _) {
+                  return Container(
+                    decoration: BoxDecoration(
+                      color: EclipseColors.navBg(context),
+                      border: Border(
+                        top: BorderSide(
+                          color: EclipseColors.border(context),
+                          width: 0.8,
+                        ),
                       ),
-                    );
-                  },
-                ),
+                    ),
+                    child: SafeArea(
+                      top: false,
+                      child: SizedBox(
+                        height: 64,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: [
+                            _NavTabItem(
+                              icon: Icons.home_outlined,
+                              activeIcon: Icons.home_rounded,
+                              label: AppLocalizations.of(context)!.home,
+                              active: indexValue == 0,
+                              onTap: () => _onItemTapped(0),
+                            ),
+                            _NavTabItem(
+                              icon: Icons.graphic_eq_rounded,
+                              activeIcon: Icons.graphic_eq_rounded,
+                              label: AppLocalizations.of(context)!.equalizer,
+                              active: indexValue == 1,
+                              onTap: () => _onItemTapped(1),
+                            ),
+                            _NavTabItem(
+                              icon: Icons.queue_music_rounded,
+                              activeIcon: Icons.queue_music_rounded,
+                              label: AppLocalizations.of(context)!.playlists,
+                              active: indexValue == 2,
+                              onTap: () => _onItemTapped(2),
+                            ),
+                            _NavTabItem(
+                              icon: Icons.library_music_outlined,
+                              activeIcon: Icons.library_music_rounded,
+                              label: AppLocalizations.of(context)!.library,
+                              active: indexValue == 3,
+                              onTap: () => _onItemTapped(3),
+                            ),
+                            _NavTabItem(
+                              icon: Icons.settings_outlined,
+                              activeIcon: Icons.settings_rounded,
+                              label: AppLocalizations.of(context)!.settings,
+                              active: indexValue == 4,
+                              onTap: () => _onItemTapped(4),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
+      ),
+    );
+  }
+}
+
+class _NavTabItem extends StatelessWidget {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _NavTabItem({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = active
+        ? EclipseColors.primary
+        : EclipseColors.textSecondary(context);
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(active ? activeIcon : icon, color: color, size: 24),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                color: color,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

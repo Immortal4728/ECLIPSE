@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
-import 'package:blackhole/CustomWidgets/gradient_containers.dart';
 import 'package:blackhole/Screens/Player/audioplayer.dart';
+import 'package:blackhole/theme/eclipse_tokens.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
@@ -66,55 +66,6 @@ class _MiniPlayerState extends State<MiniPlayer> {
                   },
                   child: ValueListenableBuilder(
                     valueListenable: Hive.box('settings').listenable(),
-                    child: StreamBuilder<Duration>(
-                      stream: AudioService.position,
-                      builder: (context, snapshot) {
-                        final position = snapshot.data;
-                        return position == null
-                            ? const SizedBox()
-                            : (position.inSeconds.toDouble() < 0.0 ||
-                                    (position.inSeconds.toDouble() >
-                                        mediaItem.duration!.inSeconds
-                                            .toDouble()))
-                                ? const SizedBox()
-                                : SliderTheme(
-                                    data: SliderTheme.of(context).copyWith(
-                                      activeTrackColor: Theme.of(context)
-                                          .colorScheme
-                                          .secondary,
-                                      inactiveTrackColor: Colors.transparent,
-                                      trackHeight: 0.5,
-                                      thumbColor: Theme.of(context)
-                                          .colorScheme
-                                          .secondary,
-                                      thumbShape: const RoundSliderThumbShape(
-                                        enabledThumbRadius: 1.0,
-                                      ),
-                                      overlayColor: Colors.transparent,
-                                      overlayShape:
-                                          const RoundSliderOverlayShape(
-                                        overlayRadius: 2.0,
-                                      ),
-                                    ),
-                                    child: Center(
-                                      child: Slider(
-                                        inactiveColor: Colors.transparent,
-                                        // activeColor: Colors.white,
-                                        value: position.inSeconds.toDouble(),
-                                        max: mediaItem.duration!.inSeconds
-                                            .toDouble(),
-                                        onChanged: (newPosition) {
-                                          audioHandler.seek(
-                                            Duration(
-                                              seconds: newPosition.round(),
-                                            ),
-                                          );
-                                        },
-                                      ),
-                                    ),
-                                  );
-                      },
-                    ),
                     builder: (BuildContext context, Box box1, Widget? child) {
                       final bool useDense = box1.get(
                             'useDenseMini',
@@ -127,115 +78,140 @@ class _MiniPlayerState extends State<MiniPlayer> {
                         defaultValue: ['Like', 'Play/Pause', 'Next'],
                       )?.toList() as List;
 
-                      return Card(
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 2.0,
-                          vertical: 1.0,
+                      return Container(
+                        margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                        decoration: BoxDecoration(
+                          color: EclipseColors.cardElevated(context),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: EclipseColors.border(context),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(
+                                EclipseColors.isDark(context) ? 0.35 : 0.08,
+                              ),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
                         ),
-                        elevation: 0,
-                        child: SizedBox(
-                          height: useDense ? 68.0 : 76.0,
-                          child: GradientContainer(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                ListTile(
-                                  dense: useDense,
-                                  onTap: () {
-                                    Navigator.pushNamed(context, '/player');
-                                  },
-                                  title: Text(
-                                    mediaItem.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  subtitle: Text(
-                                    mediaItem.artist ?? '',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  leading: Hero(
-                                    tag: 'currentArtwork',
-                                    child: Card(
-                                      elevation: 8,
-                                      margin: EdgeInsets.zero,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(7.0),
-                                      ),
-                                      clipBehavior: Clip.antiAlias,
-                                      child: (mediaItem.artUri
-                                              .toString()
-                                              .startsWith('file:'))
-                                          ? SizedBox.square(
-                                              dimension: useDense ? 40.0 : 50.0,
-                                              child: Image(
-                                                fit: BoxFit.cover,
-                                                image: FileImage(
-                                                  File(
-                                                    mediaItem.artUri!
-                                                        .toFilePath(),
-                                                  ),
-                                                ),
-                                                errorBuilder: (
-                                                  context,
-                                                  error,
-                                                  stackTrace,
-                                                ) {
-                                                  return const Image(
-                                                    fit: BoxFit.cover,
-                                                    image: AssetImage(
-                                                      'assets/cover.jpg',
-                                                    ),
-                                                  );
-                                                },
-                                              ),
-                                            )
-                                          : SizedBox.square(
-                                              dimension: useDense ? 40.0 : 50.0,
-                                              child: CachedNetworkImage(
-                                                fit: BoxFit.cover,
-                                                errorWidget: (
-                                                  BuildContext context,
-                                                  _,
-                                                  __,
-                                                ) =>
-                                                    const Image(
-                                                  fit: BoxFit.cover,
-                                                  image: AssetImage(
-                                                    'assets/cover.jpg',
-                                                  ),
-                                                ),
-                                                placeholder: (
-                                                  BuildContext context,
-                                                  _,
-                                                ) =>
-                                                    const Image(
-                                                  fit: BoxFit.cover,
-                                                  image: AssetImage(
-                                                    'assets/cover.jpg',
-                                                  ),
-                                                ),
-                                                imageUrl:
-                                                    mediaItem.artUri.toString(),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ListTile(
+                              dense: useDense,
+                              contentPadding: const EdgeInsets.only(
+                                left: 10,
+                                right: 6,
+                                top: 2,
+                                bottom: 2,
+                              ),
+                              onTap: () {
+                                Navigator.pushNamed(context, '/player');
+                              },
+                              title: Text(
+                                mediaItem.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                  color: EclipseColors.textPrimary(context),
+                                ),
+                              ),
+                              subtitle: Text(
+                                mediaItem.artist ?? '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: EclipseColors.textSecondary(context),
+                                ),
+                              ),
+                              leading: Hero(
+                                tag: 'currentArtwork',
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: (mediaItem.artUri
+                                          .toString()
+                                          .startsWith('file:'))
+                                      ? SizedBox.square(
+                                          dimension: useDense ? 40.0 : 46.0,
+                                          child: Image(
+                                            fit: BoxFit.cover,
+                                            image: FileImage(
+                                              File(
+                                                mediaItem.artUri!.toFilePath(),
                                               ),
                                             ),
-                                    ),
-                                  ),
-                                  trailing: ControlButtons(
-                                    audioHandler,
-                                    miniplayer: true,
-                                    buttons: mediaItem.artUri
-                                            .toString()
-                                            .startsWith('file:')
-                                        ? ['Like', 'Play/Pause', 'Next']
-                                        : preferredMiniButtons,
-                                  ),
+                                            errorBuilder: (_, __, ___) =>
+                                                const Image(
+                                              fit: BoxFit.cover,
+                                              image: AssetImage(
+                                                'assets/cover.jpg',
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                      : SizedBox.square(
+                                          dimension: useDense ? 40.0 : 46.0,
+                                          child: CachedNetworkImage(
+                                            fit: BoxFit.cover,
+                                            errorWidget: (_, __, ___) =>
+                                                const Image(
+                                              fit: BoxFit.cover,
+                                              image: AssetImage(
+                                                'assets/cover.jpg',
+                                              ),
+                                            ),
+                                            placeholder: (_, __) => const Image(
+                                              fit: BoxFit.cover,
+                                              image: AssetImage(
+                                                'assets/cover.jpg',
+                                              ),
+                                            ),
+                                            imageUrl:
+                                                mediaItem.artUri.toString(),
+                                          ),
+                                        ),
                                 ),
-                                child!,
-                              ],
+                              ),
+                              trailing: ControlButtons(
+                                audioHandler,
+                                miniplayer: true,
+                                buttons: mediaItem.artUri
+                                        .toString()
+                                        .startsWith('file:')
+                                    ? ['Like', 'Play/Pause', 'Next']
+                                    : preferredMiniButtons,
+                              ),
                             ),
-                          ),
+                            StreamBuilder<Duration>(
+                              stream: AudioService.position,
+                              builder: (context, posSnap) {
+                                final position = posSnap.data;
+                                final totalMs =
+                                    mediaItem.duration?.inMilliseconds ?? 0;
+                                if (position == null || totalMs <= 0) {
+                                  return const SizedBox(height: 2);
+                                }
+                                final progress =
+                                    (position.inMilliseconds / totalMs)
+                                        .clamp(0.0, 1.0);
+                                return LinearProgressIndicator(
+                                  value: progress,
+                                  minHeight: 2.5,
+                                  backgroundColor: EclipseColors.border(context)
+                                      .withOpacity(0.5),
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    EclipseColors.primary,
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
                         ),
                       );
                     },

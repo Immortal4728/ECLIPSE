@@ -153,7 +153,7 @@ class AudioPlayerHandlerImpl extends BaseAudioHandler
     });
 
     preferredMobileQuality = Hive.box('settings')
-        .get('streamingQuality', defaultValue: '96 kbps')
+        .get('streamingQuality', defaultValue: '320 kbps')
         .toString();
     preferredWifiQuality = Hive.box('settings')
         .get('streamingWifiQuality', defaultValue: '320 kbps')
@@ -469,7 +469,7 @@ class AudioPlayerHandlerImpl extends BaseAudioHandler
 
   List<AudioSource> _itemsToSources(List<MediaItem> mediaItems) {
     preferredMobileQuality = Hive.box('settings')
-        .get('streamingQuality', defaultValue: '96 kbps')
+        .get('streamingQuality', defaultValue: '320 kbps')
         .toString();
     preferredWifiQuality = Hive.box('settings')
         .get('streamingWifiQuality', defaultValue: '320 kbps')
@@ -522,7 +522,7 @@ class AudioPlayerHandlerImpl extends BaseAudioHandler
 
   Future<void> startService() async {
     final bool withPipeline =
-        Hive.box('settings').get('supportEq', defaultValue: false) as bool;
+        Hive.box('settings').get('supportEq', defaultValue: true) as bool;
     if (withPipeline && Platform.isAndroid) {
       Logger.root.info('starting with eq pipeline');
       final AudioPipeline pipeline = AudioPipeline(
@@ -544,13 +544,11 @@ class AudioPlayerHandlerImpl extends BaseAudioHandler
         _equalizerParams ??= value;
 
         final List<AndroidEqualizerBand> bands = _equalizerParams!.bands;
-        bands.map(
-          (e) {
-            final gain = Hive.box('settings')
-                .get('equalizerBand${e.index}', defaultValue: 0.5) as double;
-            _equalizerParams!.bands[e.index].setGain(gain);
-          },
-        );
+        for (final e in bands) {
+          final gain = Hive.box('settings')
+              .get('equalizerBand${e.index}', defaultValue: 0.0) as double;
+          _equalizerParams!.bands[e.index].setGain(gain);
+        }
       });
     } else {
       Logger.root.info('starting without eq pipeline');

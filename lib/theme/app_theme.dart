@@ -1,4 +1,5 @@
 import 'package:blackhole/Helpers/config.dart';
+import 'package:blackhole/theme/eclipse_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
@@ -13,55 +14,73 @@ class AppTheme {
   }) {
     return ThemeData(
       useMaterial3: false,
-      textSelectionTheme: TextSelectionThemeData(
-        selectionHandleColor: currentTheme.currentColor(),
-        cursorColor: currentTheme.currentColor(),
-        selectionColor: currentTheme.currentColor(),
+      brightness: Brightness.light,
+      visualDensity: VisualDensity.adaptivePlatformDensity,
+      scaffoldBackgroundColor: EclipseColors.bgLight,
+      canvasColor: EclipseColors.bgLight,
+      cardColor: EclipseColors.surfaceCardLight,
+      dialogBackgroundColor: EclipseColors.surfaceCardLight,
+      dividerColor: EclipseColors.borderLight,
+      disabledColor: const Color(0xFF9A92AA),
+      indicatorColor: EclipseColors.primaryLight,
+      splashColor: EclipseColors.primaryLight.withOpacity(0.12),
+      highlightColor: EclipseColors.primaryLight.withOpacity(0.06),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: EclipseColors.primaryLight,
+          backgroundColor: Colors.transparent,
+          elevation: 0.0,
+        ),
       ),
-      inputDecorationTheme: InputDecorationTheme(
+      textSelectionTheme: TextSelectionThemeData(
+        selectionHandleColor: EclipseColors.primaryLight,
+        cursorColor: EclipseColors.primaryLight,
+        selectionColor: EclipseColors.primaryLight.withOpacity(0.2),
+      ),
+      inputDecorationTheme: const InputDecorationTheme(
         focusedBorder: UnderlineInputBorder(
-          borderSide:
-              BorderSide(width: 1.5, color: currentTheme.currentColor()),
+          borderSide: BorderSide(width: 1.5, color: EclipseColors.primaryLight),
         ),
       ),
       listTileTheme: ListTileThemeData(
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(7.0),
+          borderRadius: BorderRadius.circular(14.0),
         ),
       ),
-      visualDensity: VisualDensity.adaptivePlatformDensity,
-      appBarTheme: AppBarTheme(
-        backgroundColor: currentTheme.currentColor(),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: EclipseColors.bgLight,
+        foregroundColor: EclipseColors.textPrimaryLight,
+        elevation: 0,
         systemOverlayStyle: SystemUiOverlayStyle(
-          statusBarIconBrightness: AppTheme.themeMode == ThemeMode.system
-              ? MediaQuery.platformBrightnessOf(context) == Brightness.dark
-                  ? Brightness.light
-                  : Brightness.dark
-              : AppTheme.themeMode == ThemeMode.dark
-                  ? Brightness.light
-                  : Brightness.dark,
+          statusBarIconBrightness: Brightness.dark,
+          statusBarColor: Colors.transparent,
         ),
       ),
       cardTheme: CardTheme(
+        color: EclipseColors.surfaceCardLight,
         clipBehavior: Clip.antiAlias,
-        elevation: 5,
+        elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(7.0),
+          borderRadius: BorderRadius.circular(16.0),
         ),
       ),
-      disabledColor: Colors.grey[600],
-      brightness: Brightness.light,
-      indicatorColor: currentTheme.currentColor(),
-      progressIndicatorTheme: const ProgressIndicatorThemeData()
-          .copyWith(color: currentTheme.currentColor()),
-      iconTheme: IconThemeData(
-        color: Colors.grey[800],
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: EclipseColors.primaryLight,
+      ),
+      iconTheme: const IconThemeData(
+        color: EclipseColors.textPrimaryLight,
         opacity: 1.0,
         size: 24.0,
       ),
-      colorScheme: ColorScheme.light(
-        primary: Colors.grey[800]!,
-        secondary: currentTheme.currentColor(),
+      colorScheme: const ColorScheme.light(
+        primary: EclipseColors.primaryLight,
+        secondary: EclipseColors.primaryLight,
+        tertiary: Color(0xFF9855F5),
+        surface: EclipseColors.surfaceCardLight,
+        onSurface: EclipseColors.textPrimaryLight,
+        background: EclipseColors.bgLight,
+        onBackground: EclipseColors.textPrimaryLight,
+        error: EclipseColors.error,
       ),
     );
   }
@@ -71,58 +90,75 @@ class AppTheme {
   }) {
     return ThemeData(
       useMaterial3: false,
+      brightness: Brightness.dark,
+      visualDensity: VisualDensity.adaptivePlatformDensity,
+      scaffoldBackgroundColor: EclipseColors.bgDark,
+      canvasColor: EclipseColors.surfaceLowestDark,
+      cardColor: EclipseColors.surfaceCardDark,
+      dialogBackgroundColor: EclipseColors.surfaceHighDark,
+      dividerColor: EclipseColors.borderDark,
+      disabledColor: EclipseColors.outlineDark,
+      indicatorColor: EclipseColors.primary,
+      splashColor: EclipseColors.primary.withOpacity(0.16),
+      highlightColor: EclipseColors.primary.withOpacity(0.08),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: Colors.white,
+          foregroundColor: EclipseColors.secondary,
           backgroundColor: Colors.transparent,
           elevation: 0.0,
         ),
       ),
       textSelectionTheme: TextSelectionThemeData(
-        selectionHandleColor: currentTheme.currentColor(),
-        cursorColor: currentTheme.currentColor(),
-        selectionColor: currentTheme.currentColor(),
+        selectionHandleColor: EclipseColors.secondary,
+        cursorColor: EclipseColors.secondary,
+        selectionColor: EclipseColors.primary.withOpacity(0.35),
       ),
-      inputDecorationTheme: InputDecorationTheme(
+      inputDecorationTheme: const InputDecorationTheme(
         focusedBorder: UnderlineInputBorder(
-          borderSide:
-              BorderSide(width: 1.5, color: currentTheme.currentColor()),
+          borderSide: BorderSide(width: 1.5, color: EclipseColors.primary),
         ),
       ),
       listTileTheme: ListTileThemeData(
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(7.0),
+          borderRadius: BorderRadius.circular(14.0),
         ),
       ),
-      visualDensity: VisualDensity.adaptivePlatformDensity,
-      brightness: Brightness.dark,
-      appBarTheme: AppBarTheme(
-        color: currentTheme.getCanvasColor(),
-        foregroundColor: Colors.white,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: EclipseColors.bgDark,
+        foregroundColor: EclipseColors.textPrimaryDark,
+        elevation: 0,
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarIconBrightness: Brightness.light,
+          statusBarColor: Colors.transparent,
+        ),
       ),
-      canvasColor: currentTheme.getCanvasColor(),
-      cardColor: currentTheme.getCardColor(),
       cardTheme: CardTheme(
+        color: EclipseColors.surfaceCardDark,
         clipBehavior: Clip.antiAlias,
-        elevation: 5,
+        elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(7.0),
+          borderRadius: BorderRadius.circular(16.0),
         ),
       ),
-      dialogBackgroundColor: currentTheme.getCardColor(),
-      progressIndicatorTheme: const ProgressIndicatorThemeData()
-          .copyWith(color: currentTheme.currentColor()),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: EclipseColors.primary,
+      ),
       iconTheme: const IconThemeData(
-        color: Colors.white,
+        color: EclipseColors.textPrimaryDark,
         opacity: 1.0,
         size: 24.0,
       ),
-      indicatorColor: currentTheme.currentColor(),
-      colorScheme: ColorScheme.dark(
-        primary: Colors.white,
-        secondary: currentTheme.currentColor(),
-        surface: currentTheme.getCardColor(),
-        background: currentTheme.getCanvasColor(),
+      colorScheme: const ColorScheme.dark(
+        primary: EclipseColors.primary,
+        onPrimary: EclipseColors.bgDark,
+        secondary: EclipseColors.secondary,
+        onSecondary: EclipseColors.bgDark,
+        tertiary: EclipseColors.secondary,
+        surface: EclipseColors.surfaceCardDark,
+        onSurface: EclipseColors.textPrimaryDark,
+        background: EclipseColors.bgDark,
+        onBackground: EclipseColors.textPrimaryDark,
+        error: EclipseColors.error,
       ),
     );
   }

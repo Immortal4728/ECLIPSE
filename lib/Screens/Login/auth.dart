@@ -1,6 +1,6 @@
-import 'package:blackhole/CustomWidgets/gradient_containers.dart';
 import 'package:blackhole/Helpers/backup_restore.dart';
 import 'package:blackhole/Helpers/config.dart';
+import 'package:blackhole/theme/eclipse_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:get_it/get_it.dart';
@@ -13,8 +13,8 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  TextEditingController controller = TextEditingController();
-  Uuid uuid = const Uuid();
+  final TextEditingController controller = TextEditingController();
+  final Uuid uuid = const Uuid();
 
   @override
   void dispose() {
@@ -22,38 +22,52 @@ class _AuthScreenState extends State<AuthScreen> {
     super.dispose();
   }
 
-  Future _addUserData(String name) async {
+  Future<void> _addUserData(String name) async {
     await Hive.box('settings').put('name', name.trim());
-
     final String userId = uuid.v1();
     await Hive.box('settings').put('userId', userId);
   }
 
+  Future<void> _submit() async {
+    final trimmed = controller.text.trim();
+    await _addUserData(
+      trimmed.isEmpty ? AppLocalizations.of(context)!.guest : trimmed,
+    );
+    if (!mounted) return;
+    Navigator.popAndPushNamed(context, '/pref');
+  }
+
   @override
   Widget build(BuildContext context) {
-    return GradientContainer(
-      child: Scaffold(
-        extendBodyBehindAppBar: true,
-        body: SafeArea(
-          child: Stack(
-            children: [
-              Positioned(
-                left: MediaQuery.of(context).size.width / 1.85,
-                child: SizedBox(
-                  width: MediaQuery.of(context).size.width,
-                  height: MediaQuery.of(context).size.width,
-                  child: const Image(
-                    image: AssetImage(
-                      'assets/icon-white-trans.png',
-                    ),
+    final isDark = EclipseColors.isDark(context);
+    return Scaffold(
+      backgroundColor: EclipseColors.bg(context),
+      body: Stack(
+        children: [
+          // Subtle cosmic violet ambient glow
+          Positioned(
+            top: -90,
+            right: -70,
+            child: IgnorePointer(
+              child: Container(
+                width: 280,
+                height: 280,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      EclipseColors.primary.withOpacity(isDark ? 0.24 : 0.14),
+                      Colors.transparent,
+                    ],
                   ),
                 ),
               ),
-              const GradientContainer(
-                child: null,
-                opacity: true,
-              ),
-              Column(
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              child: Column(
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
@@ -62,12 +76,13 @@ class _AuthScreenState extends State<AuthScreen> {
                         onPressed: () async {
                           await restore(context);
                           GetIt.I<MyTheme>().refresh();
+                          if (!mounted) return;
                           Navigator.popAndPushNamed(context, '/');
                         },
                         child: Text(
                           AppLocalizations.of(context)!.restore,
                           style: TextStyle(
-                            color: Colors.grey.withOpacity(0.7),
+                            color: EclipseColors.textSecondary(context),
                           ),
                         ),
                       ),
@@ -76,12 +91,13 @@ class _AuthScreenState extends State<AuthScreen> {
                           await _addUserData(
                             AppLocalizations.of(context)!.guest,
                           );
+                          if (!mounted) return;
                           Navigator.popAndPushNamed(context, '/pref');
                         },
                         child: Text(
                           AppLocalizations.of(context)!.skip,
                           style: TextStyle(
-                            color: Colors.grey.withOpacity(0.7),
+                            color: EclipseColors.accent(context),
                           ),
                         ),
                       ),
@@ -90,182 +106,155 @@ class _AuthScreenState extends State<AuthScreen> {
                   Expanded(
                     child: Center(
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.only(left: 30.0, right: 30.0),
                         physics: const BouncingScrollPhysics(),
                         child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Row(
-                              children: [
-                                RichText(
-                                  text: TextSpan(
-                                    text: 'Eclipse\n',
-                                    style: TextStyle(
-                                      height: 0.97,
-                                      fontSize: 80,
-                                      fontWeight: FontWeight.bold,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .secondary,
-                                    ),
-                                    children: <TextSpan>[
-                                      const TextSpan(
-                                        text: 'Music',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 80,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                      TextSpan(
-                                        text: '.',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 80,
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .secondary,
-                                        ),
-                                      ),
-                                    ],
+                            Container(
+                              width: 68,
+                              height: 68,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: Colors.white.withOpacity(0.1),
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: EclipseColors.primary
+                                        .withOpacity(0.28),
+                                    blurRadius: 24,
+                                    offset: const Offset(0, 8),
+                                  ),
+                                ],
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: Image.asset(
+                                'assets/ic_launcher.png',
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            Text(
+                              'Eclipse Music.',
+                              style: TextStyle(
+                                fontSize: 38,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.8,
+                                height: 1.08,
+                                color: EclipseColors.textPrimary(context),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              'Ad-free streaming, offline downloads, and local audio in one place.',
+                              style: TextStyle(
+                                fontSize: 15,
+                                height: 1.45,
+                                color: EclipseColors.textSecondary(context),
+                              ),
+                            ),
+                            const SizedBox(height: 32),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: EclipseColors.cardElevated(context),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: EclipseColors.border(context),
+                                ),
+                              ),
+                              child: TextField(
+                                controller: controller,
+                                style: TextStyle(
+                                  color: EclipseColors.textPrimary(context),
+                                  fontSize: 15,
+                                ),
+                                cursorColor: EclipseColors.accent(context),
+                                textCapitalization: TextCapitalization.words,
+                                keyboardType: TextInputType.name,
+                                textInputAction: TextInputAction.done,
+                                onSubmitted: (_) => _submit(),
+                                decoration: InputDecoration(
+                                  border: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  icon: Icon(
+                                    Icons.person_rounded,
+                                    color: EclipseColors.accent(context),
+                                    size: 20,
+                                  ),
+                                  hintText:
+                                      AppLocalizations.of(context)!.enterName,
+                                  hintStyle: TextStyle(
+                                    color: EclipseColors.textSecondary(context)
+                                        .withOpacity(0.75),
                                   ),
                                 ),
-                              ],
+                              ),
                             ),
+                            const SizedBox(height: 14),
                             SizedBox(
-                              height: MediaQuery.of(context).size.height * 0.1,
-                            ),
-                            Column(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.only(
-                                    top: 5,
-                                    bottom: 5,
-                                    left: 10,
-                                    right: 10,
-                                  ),
-                                  height: 57.0,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(10.0),
-                                    color: Colors.grey[900],
-                                    boxShadow: const [
-                                      BoxShadow(
-                                        color: Colors.black26,
-                                        blurRadius: 5.0,
-                                        offset: Offset(0.0, 3.0),
-                                      )
-                                    ],
-                                  ),
-                                  child: TextField(
-                                    controller: controller,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                    ),
-                                    cursorColor: Colors.white,
-                                    textAlignVertical: TextAlignVertical.center,
-                                    textCapitalization:
-                                        TextCapitalization.sentences,
-                                    keyboardType: TextInputType.name,
-                                    decoration: InputDecoration(
-                                      focusedBorder: const UnderlineInputBorder(
-                                        borderSide: BorderSide(
-                                          width: 1.5,
-                                          color: Colors.transparent,
-                                        ),
-                                      ),
-                                      prefixIcon: Icon(
-                                        Icons.person,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .secondary,
-                                      ),
-                                      border: InputBorder.none,
-                                      hintText: AppLocalizations.of(context)!
-                                          .enterName,
-                                      hintStyle: const TextStyle(
-                                        color: Colors.white60,
-                                      ),
-                                    ),
-                                    onSubmitted: (String value) async {
-                                      if (value.trim() == '') {
-                                        await _addUserData(
-                                          AppLocalizations.of(context)!.guest,
-                                        );
-                                      } else {
-                                        await _addUserData(value.trim());
-                                      }
-                                      Navigator.popAndPushNamed(
-                                        context,
-                                        '/pref',
-                                      );
-                                    },
+                              width: double.infinity,
+                              height: 54,
+                              child: ElevatedButton(
+                                onPressed: _submit,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor:
+                                      EclipseColors.primaryCta(context),
+                                  foregroundColor:
+                                      EclipseColors.onPrimaryCta(context),
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(999),
                                   ),
                                 ),
-                                GestureDetector(
-                                  onTap: () async {
-                                    if (controller.text.trim() == '') {
-                                      await _addUserData('Guest');
-                                    } else {
-                                      await _addUserData(
-                                        controller.text.trim(),
-                                      );
-                                    }
-                                    Navigator.popAndPushNamed(context, '/pref');
-                                  },
-                                  child: Container(
-                                    margin: const EdgeInsets.symmetric(
-                                      vertical: 10.0,
-                                    ),
-                                    height: 55.0,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(10.0),
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .secondary,
-                                      boxShadow: const [
-                                        BoxShadow(
-                                          color: Colors.black26,
-                                          blurRadius: 5.0,
-                                          offset: Offset(0.0, 3.0),
-                                        )
-                                      ],
-                                    ),
-                                    child: Center(
-                                      child: Text(
-                                        AppLocalizations.of(context)!
-                                            .getStarted,
-                                        style: const TextStyle(
-                                          color: Colors.black,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 20.0,
-                                        ),
-                                      ),
-                                    ),
+                                child: Text(
+                                  AppLocalizations.of(context)!.getStarted,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 10.0,
-                                  ),
-                                  child: Text(
-                                    '${AppLocalizations.of(context)!.disclaimer} ${AppLocalizations.of(context)!.disclaimerText}',
-                                    style: TextStyle(
-                                      color: Colors.grey.withOpacity(0.7),
-                                    ),
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
                           ],
                         ),
                       ),
                     ),
                   ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.lock_outline_rounded,
+                          size: 16,
+                          color: EclipseColors.textSecondary(context),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'All of your data is stored locally on your device only',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: EclipseColors.textSecondary(context),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
