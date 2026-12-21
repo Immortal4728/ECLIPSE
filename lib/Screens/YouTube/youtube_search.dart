@@ -1,5 +1,6 @@
 import 'package:blackhole/CustomWidgets/empty_screen.dart';
 import 'package:blackhole/CustomWidgets/gradient_containers.dart';
+import 'package:blackhole/CustomWidgets/like_button.dart';
 import 'package:blackhole/CustomWidgets/miniplayer.dart';
 import 'package:blackhole/CustomWidgets/search_bar.dart' as searchbar;
 import 'package:blackhole/CustomWidgets/snackbar.dart';
@@ -37,10 +38,6 @@ class _YouTubeSearchPageState extends State<YouTubeSearchPage> {
       Hive.box('settings').get('liveSearch', defaultValue: true) as bool;
   List searchHistory =
       Hive.box('settings').get('search', defaultValue: []) as List;
-  bool searchYtMusic =
-      Hive.box('settings').get('searchYtMusic', defaultValue: true) as bool;
-  // bool showHistory =
-  // Hive.box('settings').get('showHistory', defaultValue: true) as bool;
   final TextEditingController _controller = TextEditingController();
 
   @override
@@ -68,27 +65,26 @@ class _YouTubeSearchPageState extends State<YouTubeSearchPage> {
       if (query.isEmpty && widget.query.isEmpty) {
         fetched = true;
       } else {
-        if (searchYtMusic) {
-          Logger.root.info('calling yt music search');
-          YtMusicService()
-              .search(query == '' ? widget.query : query)
-              .then((value) {
-            setState(() {
-              searchedList = value;
-              fetched = true;
-            });
+        Logger.root.info('calling yt music search');
+        final searchTerm = query == '' ? widget.query : query;
+        YtMusicService().search(searchTerm).then((value) {
+          if (!mounted) return;
+          setState(() {
+            searchedList = value;
+            fetched = true;
           });
-        } else {
-          Logger.root.info('calling youtube search');
-          YouTubeServices()
-              .fetchSearchResults(query == '' ? widget.query : query)
-              .then((value) {
-            setState(() {
-              searchedList = value;
-              fetched = true;
-            });
+        }).catchError((Object e) {
+          Logger.root.severe('YT Music search error: $e');
+          if (!mounted) return;
+          setState(() {
+            searchedList = [];
+            fetched = true;
           });
-        }
+          ShowSnackBar().showSnackBar(
+            context,
+            'YT Music search failed. Please try again.',
+          );
+        });
       }
     }
     return GradientContainer(
@@ -108,7 +104,7 @@ class _YouTubeSearchPageState extends State<YouTubeSearchPage> {
                     icon: const Icon(Icons.arrow_back_rounded),
                     onPressed: () => Navigator.pop(context),
                   ),
-                  hintText: AppLocalizations.of(context)!.searchYt,
+                  hintText: 'Search YT Music',
                   onQueryChanged: (changedQuery) {
                     return YouTubeServices()
                         .getSearchSuggestions(query: changedQuery);
@@ -129,92 +125,7 @@ class _YouTubeSearchPageState extends State<YouTubeSearchPage> {
                   },
                   body: Column(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          top: 70,
-                          left: 20,
-                        ),
-                        child: (query.isEmpty && widget.query.isEmpty)
-                            ? null
-                            : Row(
-                                children: [
-                                  ChoiceChip(
-                                    label: const Text('YT Music'),
-                                    selectedColor: Theme.of(context)
-                                        .colorScheme
-                                        .secondary
-                                        .withOpacity(0.2),
-                                    labelStyle: TextStyle(
-                                      color: searchYtMusic
-                                          ? Theme.of(context)
-                                              .colorScheme
-                                              .secondary
-                                          : Theme.of(context)
-                                              .textTheme
-                                              .bodyLarge!
-                                              .color,
-                                      fontWeight: searchYtMusic
-                                          ? FontWeight.w600
-                                          : FontWeight.normal,
-                                    ),
-                                    selected: searchYtMusic,
-                                    onSelected: (bool selected) {
-                                      if (selected) {
-                                        searchYtMusic = true;
-                                        fetched = false;
-                                        status = false;
-                                        Hive.box('settings').put(
-                                          'searchYtMusic',
-                                          searchYtMusic,
-                                        );
-                                        setState(() {});
-                                      }
-                                    },
-                                  ),
-                                  const SizedBox(
-                                    width: 5,
-                                  ),
-                                  ChoiceChip(
-                                    label: Text(
-                                      AppLocalizations.of(
-                                        context,
-                                      )!
-                                          .youTube,
-                                    ),
-                                    selectedColor: Theme.of(context)
-                                        .colorScheme
-                                        .secondary
-                                        .withOpacity(0.2),
-                                    labelStyle: TextStyle(
-                                      color: !searchYtMusic
-                                          ? Theme.of(context)
-                                              .colorScheme
-                                              .secondary
-                                          : Theme.of(context)
-                                              .textTheme
-                                              .bodyLarge!
-                                              .color,
-                                      fontWeight: !searchYtMusic
-                                          ? FontWeight.w600
-                                          : FontWeight.normal,
-                                    ),
-                                    selected: !searchYtMusic,
-                                    onSelected: (bool selected) {
-                                      if (selected) {
-                                        searchYtMusic = false;
-                                        fetched = false;
-                                        status = false;
-                                        Hive.box('settings').put(
-                                          'searchYtMusic',
-                                          searchYtMusic,
-                                        );
-                                        setState(() {});
-                                      }
-                                    },
-                                  ),
-                                ],
-                              ),
-                      ),
+                      const SizedBox(height: 68),
                       Expanded(
                         child: (!fetched)
                             ? const Center(
@@ -516,11 +427,22 @@ class _YouTubeSearchPageState extends State<YouTubeSearchPage> {
                                                                         'Song' ||
                                                                     itemType ==
                                                                         'Video')
-                                                                ? YtSongTileTrailingMenu(
-                                                                    data: section['items']
-                                                                            [
-                                                                            idx]
-                                                                        as Map,
+                                                                ? Row(
+                                                                    mainAxisSize:
+                                                                        MainAxisSize
+                                                                            .min,
+                                                                    children: [
+                                                                      LikeButton(
+                                                                        mediaItem:
+                                                                            null,
+                                                                        data: section['items'][idx]
+                                                                            as Map,
+                                                                      ),
+                                                                      YtSongTileTrailingMenu(
+                                                                        data: section['items'][idx]
+                                                                            as Map,
+                                                                      ),
+                                                                    ],
                                                                   )
                                                                 : null,
                                                             onTap: () async {
@@ -569,42 +491,31 @@ class _YouTubeSearchPageState extends State<YouTubeSearchPage> {
                                                                 setState(() {
                                                                   done = false;
                                                                 });
-                                                                final Map?
-                                                                    response =
-                                                                    await YouTubeServices()
-                                                                        .formatVideoFromId(
-                                                                  id: section['items']
+                                                                Map? response;
+                                                                try {
+                                                                  final itemMap =
+                                                                      section['items']
                                                                               [
                                                                               idx]
-                                                                          ['id']
-                                                                      .toString(),
-                                                                  data: section[
-                                                                          'items']
-                                                                      [
-                                                                      idx] as Map,
-                                                                );
-                                                                if (itemType ==
-                                                                    'Song') {
-                                                                  final Map
-                                                                      response2 =
-                                                                      await YtMusicService()
-                                                                          .getSongData(
-                                                                    videoId: section['items'][idx]
-                                                                            [
+                                                                          as Map;
+                                                                  response =
+                                                                      await YouTubeServices()
+                                                                          .formatVideoFromId(
+                                                                    id: itemMap[
                                                                             'id']
                                                                         .toString(),
+                                                                    data:
+                                                                        itemMap,
                                                                   );
-                                                                  if (response !=
-                                                                          null &&
-                                                                      response2[
-                                                                              'image'] !=
-                                                                          null) {
-                                                                    response[
-                                                                        'image'] = response2[
-                                                                            'image'] ??
-                                                                        response[
-                                                                            'image'];
-                                                                  }
+                                                                } catch (e) {
+                                                                  Logger.root.severe(
+                                                                    'Error fetching YT Music stream: $e',
+                                                                  );
+                                                                  response =
+                                                                      null;
+                                                                }
+                                                                if (!mounted) {
+                                                                  return;
                                                                 }
                                                                 setState(() {
                                                                   done = true;
@@ -620,21 +531,18 @@ class _YouTubeSearchPageState extends State<YouTubeSearchPage> {
                                                                     isOffline:
                                                                         false,
                                                                   );
+                                                                  Navigator
+                                                                      .pushNamed(
+                                                                    context,
+                                                                    '/player',
+                                                                  );
+                                                                } else {
+                                                                  ShowSnackBar()
+                                                                      .showSnackBar(
+                                                                    context,
+                                                                    'Unable to fetch audio stream for this track.',
+                                                                  );
                                                                 }
-                                                                response == null
-                                                                    ? ShowSnackBar()
-                                                                        .showSnackBar(
-                                                                        context,
-                                                                        AppLocalizations.of(
-                                                                          context,
-                                                                        )!
-                                                                            .ytLiveAlert,
-                                                                      )
-                                                                    : Navigator
-                                                                        .pushNamed(
-                                                                        context,
-                                                                        '/player',
-                                                                      );
                                                               }
                                                             },
                                                           );

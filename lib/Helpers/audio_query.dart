@@ -9,9 +9,16 @@ class OfflineAudioQuery {
   static OnAudioQuery audioQuery = OnAudioQuery();
   static final RegExp avoid = RegExp(r'[\.\\\*\:\"\?#/;\|]');
 
-  Future<void> requestPermission() async {
-    while (!await audioQuery.permissionsStatus()) {
-      await audioQuery.permissionsRequest();
+  Future<bool> requestPermission() async {
+    try {
+      bool status = await audioQuery.permissionsStatus();
+      if (!status) {
+        status = await audioQuery.permissionsRequest();
+      }
+      return status;
+    } catch (e) {
+      Logger.root.warning('Error requesting audio permission: $e');
+      return false;
     }
   }
 

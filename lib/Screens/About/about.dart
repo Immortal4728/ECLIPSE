@@ -69,7 +69,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 EclipseHeader(
                   eyebrow: 'Eclipse Music',
                   title: AppLocalizations.of(context)!.about,
-                  trailing: EclipseIconButton(
+                  leading: EclipseIconButton(
                     icon: Icons.arrow_back_rounded,
                     tooltip: 'Back',
                     onTap: () => Navigator.pop(context),
@@ -175,18 +175,19 @@ class _AboutScreenState extends State<AboutScreen> {
                           Row(
                             children: [
                               Container(
-                                width: 48,
-                                height: 48,
+                                width: 52,
+                                height: 52,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: EclipseColors.accentBg(context),
+                                  color: Colors.white,
                                   border: Border.all(
                                     color: EclipseColors.border(context),
                                   ),
                                 ),
-                                child: Icon(
-                                  Icons.code_rounded,
-                                  color: EclipseColors.accent(context),
+                                clipBehavior: Clip.antiAlias,
+                                child: Image.asset(
+                                  'assets/developer.png',
+                                  fit: BoxFit.cover,
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -247,7 +248,7 @@ class _AboutScreenState extends State<AboutScreen> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Indie mobile engineer focused on crisp interfaces, low-latency audio DSP, and open-source music players.',
+                            'If you enjoyed Eclipse, show some ❤️ and ⭐ the repository on GitHub!',
                             style: TextStyle(
                               fontSize: 13,
                               height: 1.45,
@@ -379,14 +380,14 @@ class _AboutScreenState extends State<AboutScreen> {
                           ),
                           ListTile(
                             title: Text(
-                              'Open-Source Attribution',
+                              'Credits & Attribution',
                               style: TextStyle(
                                 fontWeight: FontWeight.w600,
                                 color: EclipseColors.textPrimary(context),
                               ),
                             ),
                             subtitle: Text(
-                              'Modified from BlackHole by Ankit Sangwan under GPL-3.0.',
+                              'UI by Rishi Chowdary · Based on BlackHole (GPL-3.0)',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: EclipseColors.textSecondary(context),
@@ -398,7 +399,7 @@ class _AboutScreenState extends State<AboutScreen> {
                       const SizedBox(height: 24),
                       Center(
                         child: Text(
-                          AppLocalizations.of(context)!.madeBy,
+                          'Made with ❤️ by Rishi Chowdary',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 12,

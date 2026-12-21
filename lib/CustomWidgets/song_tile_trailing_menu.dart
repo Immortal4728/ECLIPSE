@@ -329,15 +329,26 @@ class _YtSongTileTrailingMenuState extends State<YtSongTileTrailingMenu> {
             data: widget.data,
           )
               .then((songMap) {
+            final safeMap = songMap ?? widget.data;
             final MediaItem mediaItem =
-                MediaItemConverter.mapToMediaItem(songMap!);
+                MediaItemConverter.mapToMediaItem(safeMap);
             if (value == 1) {
-              playNext(mediaItem, context);
+              if (songMap != null) {
+                playNext(mediaItem, context);
+              }
             }
             if (value == 2) {
-              addToNowPlaying(context: context, mediaItem: mediaItem);
+              if (songMap != null) {
+                addToNowPlaying(context: context, mediaItem: mediaItem);
+              }
             }
             if (value == 3) {
+              AddToPlaylist().addToPlaylist(context, mediaItem);
+            }
+          }).catchError((Object _) {
+            if (value == 3) {
+              final MediaItem mediaItem =
+                  MediaItemConverter.mapToMediaItem(widget.data);
               AddToPlaylist().addToPlaylist(context, mediaItem);
             }
           });

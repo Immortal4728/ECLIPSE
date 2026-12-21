@@ -76,24 +76,31 @@ class MediaItemConverter {
   }
 
   static MediaItem downMapToMediaItem(Map song) {
+    final rawImage = song['image']?.toString() ?? '';
+    final Uri? artUri = rawImage.startsWith('http')
+        ? Uri.tryParse(rawImage)
+        : (rawImage.isNotEmpty && rawImage != 'null')
+            ? Uri.file(rawImage)
+            : null;
     return MediaItem(
       id: song['id'].toString(),
-      album: song['album'].toString(),
-      artist: song['artist'].toString(),
+      album: (song['album'] ?? '').toString(),
+      artist: (song['artist'] ?? 'Unknown').toString(),
       duration: Duration(
-        seconds: int.parse(
-          (song['duration'] == null ||
-                  song['duration'] == 'null' ||
-                  song['duration'] == '')
-              ? '180'
-              : song['duration'].toString(),
-        ),
+        seconds: double.tryParse(
+              (song['duration'] == null ||
+                      song['duration'] == 'null' ||
+                      song['duration'] == '')
+                  ? '180'
+                  : song['duration'].toString(),
+            )?.round() ??
+            180,
       ),
-      title: song['title'].toString(),
-      artUri: Uri.file(song['image'].toString()),
-      genre: song['genre'].toString(),
+      title: (song['title'] ?? 'Unknown').toString(),
+      artUri: artUri,
+      genre: (song['genre'] ?? 'Offline').toString(),
       extras: {
-        'url': song['path'].toString(),
+        'url': (song['path'] ?? '').toString(),
         'year': song['year'],
         'language': song['genre'],
         'release_date': song['release_date'],

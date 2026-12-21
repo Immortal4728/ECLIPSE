@@ -96,10 +96,10 @@ class AppTheme {
       canvasColor: EclipseColors.surfaceLowestDark,
       cardColor: EclipseColors.surfaceCardDark,
       dialogBackgroundColor: EclipseColors.surfaceHighDark,
-      dividerColor: EclipseColors.borderDark,
-      disabledColor: EclipseColors.outlineDark,
+      dividerColor: EclipseColors.separatorDark,
+      disabledColor: EclipseColors.disabledDark,
       indicatorColor: EclipseColors.primary,
-      splashColor: EclipseColors.primary.withOpacity(0.16),
+      splashColor: EclipseColors.primary.withOpacity(0.14),
       highlightColor: EclipseColors.primary.withOpacity(0.08),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(

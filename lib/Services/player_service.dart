@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
+import 'package:blackhole/APIs/api.dart';
 import 'package:blackhole/Helpers/mediaitem_converter.dart';
 import 'package:blackhole/Screens/Player/audioplayer.dart';
 import 'package:blackhole/Services/youtube_services.dart';
@@ -46,13 +47,15 @@ class PlayerInvoke {
         audioHandler.stop();
       }
       if (offline) {
-        fromDownloads
-            ? setDownValues(finalList, globalIndex)
-            : (Platform.isWindows || Platform.isLinux)
-                ? setOffDesktopValues(finalList, globalIndex)
-                : setOffValues(finalList, globalIndex);
+        if (fromDownloads) {
+          await setDownValues(finalList, globalIndex);
+        } else if (Platform.isWindows || Platform.isLinux) {
+          await setOffDesktopValues(finalList, globalIndex);
+        } else {
+          await setOffValues(finalList, globalIndex);
+        }
       } else {
-        setValues(
+        await setValues(
           finalList,
           globalIndex,
           recommend: recommend,
@@ -62,109 +65,124 @@ class PlayerInvoke {
     }
   }
 
-  static Future<MediaItem> setTags(
+  static MediaItem setTags(
     SongModel response,
     Directory tempDir,
-  ) async {
+  ) {
     String playTitle = response.title;
-    playTitle == ''
-        ? playTitle = response.displayNameWOExt
-        : playTitle = response.title;
-    String playArtist = response.artist!;
-    playArtist == '<unknown>'
-        ? playArtist = 'Unknown'
-        : playArtist = response.artist!;
+    if (playTitle.trim().isEmpty) {
+      playTitle = response.displayNameWOExt;
+    }
+    String playArtist = response.artist ?? 'Unknown';
+    if (playArtist == '<unknown>' || playArtist.trim().isEmpty) {
+      playArtist = 'Unknown';
+    }
 
-    final String playAlbum = response.album!;
+    final String playAlbum = response.album ?? 'Local Audio';
     final int playDuration = response.duration ?? 180000;
-    final String imagePath = '${tempDir.path}/${response.displayNameWOExt}.png';
+    final String imagePath = '${tempDir.path}/cover.jpg';
+    final String playableUrl =
+        (response.uri != null && response.uri!.isNotEmpty)
+            ? response.uri!
+            : response.data;
 
-    final MediaItem tempDict = MediaItem(
+    return MediaItem(
       id: response.id.toString(),
       album: playAlbum,
       duration: Duration(milliseconds: playDuration),
-      title: playTitle.split('(')[0],
+      title: playTitle.split('(')[0].trim().isEmpty
+          ? playTitle
+          : playTitle.split('(')[0].trim(),
       artist: playArtist,
-      genre: response.genre,
+      genre: response.genre ?? 'Local',
       artUri: Uri.file(imagePath),
       extras: {
-        'url': response.data,
+        'url': playableUrl,
         'date_added': response.dateAdded,
         'date_modified': response.dateModified,
         'size': response.size,
         'year': response.getMap['year'],
       },
     );
-    return tempDict;
   }
 
-  static void setOffDesktopValues(List response, int index) {
-    getTemporaryDirectory().then((tempDir) async {
-      final File file = File('${tempDir.path}/cover.jpg');
-      if (!await file.exists()) {
-        final byteData = await rootBundle.load('assets/cover.jpg');
-        await file.writeAsBytes(
-          byteData.buffer
-              .asUint8List(byteData.offsetInBytes, byteData.lengthInBytes),
-        );
-      }
-      final List<MediaItem> queue = [];
-      queue.addAll(
-        response.map(
-          (song) => MediaItem(
-            id: song['id'].toString(),
-            album: song['album'].toString(),
-            artist: song['artist'].toString(),
-            duration: Duration(
-              seconds: int.parse(
-                (song['duration'] == null || song['duration'] == 'null')
-                    ? '180'
-                    : song['duration'].toString(),
-              ),
-            ),
-            title: song['title'].toString(),
-            artUri: Uri.file(file.path),
-            genre: song['genre'].toString(),
-            extras: {
-              'url': song['path'].toString(),
-              'subtitle': song['subtitle'],
-              'quality': song['quality'],
-            },
-          ),
-        ),
+  static Future<void> setOffDesktopValues(List response, int index) async {
+    final tempDir = await getTemporaryDirectory();
+    final File file = File('${tempDir.path}/cover.jpg');
+    if (!await file.exists()) {
+      final byteData = await rootBundle.load('assets/cover.jpg');
+      await file.writeAsBytes(
+        byteData.buffer
+            .asUint8List(byteData.offsetInBytes, byteData.lengthInBytes),
       );
-      updateNplay(queue, index);
-    });
+    }
+    final List<MediaItem> queue = [];
+    queue.addAll(
+      response.map(
+        (song) => MediaItem(
+          id: song['id'].toString(),
+          album: song['album'].toString(),
+          artist: song['artist'].toString(),
+          duration: Duration(
+            seconds: double.tryParse(
+                  (song['duration'] == null || song['duration'] == 'null')
+                      ? '180'
+                      : song['duration'].toString(),
+                )?.round() ??
+                180,
+          ),
+          title: song['title'].toString(),
+          artUri: Uri.file(file.path),
+          genre: song['genre'].toString(),
+          extras: {
+            'url': song['path'].toString(),
+            'subtitle': song['subtitle'],
+            'quality': song['quality'],
+          },
+        ),
+      ),
+    );
+    await updateNplay(queue, index);
   }
 
-  static void setOffValues(List response, int index) {
-    getTemporaryDirectory().then((tempDir) async {
-      final File file = File('${tempDir.path}/cover.jpg');
-      if (!await file.exists()) {
-        final byteData = await rootBundle.load('assets/cover.jpg');
-        await file.writeAsBytes(
-          byteData.buffer
-              .asUint8List(byteData.offsetInBytes, byteData.lengthInBytes),
-        );
+  static Future<void> setOffValues(List response, int index) async {
+    if (response.isEmpty) return;
+    final safeIndex = index.clamp(0, response.length - 1);
+    final tempDir = await getTemporaryDirectory();
+    final File file = File('${tempDir.path}/cover.jpg');
+    if (!await file.exists()) {
+      final byteData = await rootBundle.load('assets/cover.jpg');
+      await file.writeAsBytes(
+        byteData.buffer
+            .asUint8List(byteData.offsetInBytes, byteData.lengthInBytes),
+      );
+    }
+    final tappedItem = setTags(response[safeIndex] as SongModel, tempDir);
+    await updateNplay([tappedItem], 0);
+
+    // Append remaining local tracks (up to 40) after playback has started
+    // so ExoPlayer never stalls preparing 150+ local URIs upfront.
+    if (response.length > 1) {
+      final rest = <MediaItem>[];
+      for (int i = safeIndex + 1;
+          i < response.length && rest.length < 40;
+          i++) {
+        rest.add(setTags(response[i] as SongModel, tempDir));
       }
-      final List<MediaItem> queue = [];
-      for (int i = 0; i < response.length; i++) {
-        queue.add(
-          await setTags(response[i] as SongModel, tempDir),
-        );
+      if (rest.isNotEmpty) {
+        audioHandler.addQueueItems(rest);
       }
-      updateNplay(queue, index);
-    });
+    }
   }
 
-  static void setDownValues(List response, int index) {
+  static Future<void> setDownValues(List response, int index) async {
     final List<MediaItem> queue = [];
     queue.addAll(
       response.map(
         (song) => MediaItemConverter.downMapToMediaItem(song as Map),
       ),
     );
-    updateNplay(queue, index);
+    await updateNplay(queue, index);
   }
 
   static Future<void> refreshYtLink(Map playItem) async {
@@ -214,6 +232,51 @@ class PlayerInvoke {
     }
   }
 
+  static Future<void> _ensurePlayable(Map item) async {
+    final currentUrl = (item['url'] ?? '').toString();
+    if (item['genre'] == 'YouTube') {
+      await refreshYtLink(item);
+      if ((item['url'] ?? '').toString().isNotEmpty) return;
+      final fallback = await YouTubeServices().formatVideoFromId(
+        id: (item['id'] ?? '').toString(),
+        data: item,
+      );
+      if (fallback != null) {
+        item.addAll(fallback);
+        return;
+      }
+    }
+    if (currentUrl.isEmpty || !currentUrl.startsWith('http')) {
+      final title = (item['title'] ?? '').toString().trim();
+      final artist = (item['artist'] ?? '').toString().trim();
+      if (title.isEmpty) return;
+      try {
+        final query = artist == 'Unknown Artist' ? title : '$title $artist';
+        final results = await SaavnAPI()
+            .fetchTopSearchResult(query.trim())
+            .timeout(const Duration(seconds: 5));
+        if (results.isNotEmpty && results.first is Map) {
+          final resolved = Map<String, dynamic>.from(results.first as Map);
+          // Preserve original id if needed, or update playable fields
+          item['url'] = resolved['url'];
+          item['lowUrl'] = resolved['lowUrl'];
+          item['highUrl'] = resolved['highUrl'];
+          item['320kbps'] = resolved['320kbps'];
+          item['duration'] ??= resolved['duration'];
+          if ((item['image'] ?? '').toString().isEmpty ||
+              item['image'].toString() == 'null') {
+            item['image'] = resolved['image'];
+          }
+          if ((item['album'] ?? '').toString().isEmpty) {
+            item['album'] = resolved['album'];
+          }
+        }
+      } catch (e) {
+        Logger.root.warning('Auto-resolve failed for "$title": $e');
+      }
+    }
+  }
+
   static Future<void> setValues(
     List response,
     int index, {
@@ -224,11 +287,9 @@ class PlayerInvoke {
     final Map playItem = response[index] as Map;
     final Map? nextItem =
         index == response.length - 1 ? null : response[index + 1] as Map;
-    if (playItem['genre'] == 'YouTube') {
-      await refreshYtLink(playItem);
-    }
-    if (nextItem != null && nextItem['genre'] == 'YouTube') {
-      await refreshYtLink(nextItem);
+    await _ensurePlayable(playItem);
+    if (nextItem != null) {
+      await _ensurePlayable(nextItem);
     }
 
     queue.addAll(
@@ -246,8 +307,10 @@ class PlayerInvoke {
   static Future<void> updateNplay(List<MediaItem> queue, int index) async {
     await audioHandler.setShuffleMode(AudioServiceShuffleMode.none);
     await audioHandler.updateQueue(queue);
-    await audioHandler.customAction('skipToMediaItem', {'id': queue[index].id});
-    await audioHandler.play();
+    await audioHandler.customAction('skipToIndex', {'index': index});
+    // Do NOT await play(): just_audio's play() Future completes only when
+    // playback ends/pauses, which would block callers indefinitely.
+    audioHandler.play();
     final String repeatMode =
         Hive.box('settings').get('repeatMode', defaultValue: 'None').toString();
     final bool enforceRepeat =

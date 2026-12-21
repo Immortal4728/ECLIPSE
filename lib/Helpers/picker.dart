@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
@@ -22,13 +20,15 @@ class Picker {
     String? message,
   }) async {
     final FilePickerResult? result = await FilePicker.platform.pickFiles(
-      // allowedExtensions: ext,
       dialogTitle: message,
+      withData: false,
     );
 
-    if (result != null) {
-      final File file = File(result.files.first.path!);
-      return file.path == '/' ? '' : file.path;
+    if (result != null && result.files.isNotEmpty) {
+      final path = result.files.first.path;
+      if (path != null && path.isNotEmpty && path != '/') {
+        return path;
+      }
     }
     return '';
   }

@@ -188,8 +188,7 @@ class BouncyPlaylistHeaderScrollView extends StatelessWidget {
                                                 BorderRadius.circular(100.0),
                                             color: Theme.of(context)
                                                 .colorScheme
-                                                .secondary,
-                                            // color: Colors.white,
+                                                .primary,
                                             boxShadow: const [
                                               BoxShadow(
                                                 color: Colors.black26,
@@ -209,11 +208,8 @@ class BouncyPlaylistHeaderScrollView extends StatelessWidget {
                                                 Icon(
                                                   Icons.play_arrow_rounded,
                                                   color: Theme.of(context)
-                                                              .colorScheme
-                                                              .secondary ==
-                                                          Colors.white
-                                                      ? Colors.black
-                                                      : Colors.white,
+                                                      .colorScheme
+                                                      .onPrimary,
                                                   size: 26.0,
                                                 ),
                                                 const SizedBox(width: 5.0),
@@ -224,11 +220,8 @@ class BouncyPlaylistHeaderScrollView extends StatelessWidget {
                                                     fontWeight: FontWeight.bold,
                                                     fontSize: 18.0,
                                                     color: Theme.of(context)
-                                                                .colorScheme
-                                                                .secondary ==
-                                                            Colors.white
-                                                        ? Colors.black
-                                                        : Colors.white,
+                                                        .colorScheme
+                                                        .onPrimary,
                                                   ),
                                                   textAlign: TextAlign.center,
                                                 ),

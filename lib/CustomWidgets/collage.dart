@@ -10,64 +10,83 @@ class Collage extends StatelessWidget {
   final double borderRadius;
   const Collage({
     super.key,
-    this.borderRadius = 7.0,
+    this.borderRadius = 10.0,
     required this.showGrid,
     required this.imageList,
     required this.placeholderImage,
   });
 
+  String? _extractUrl(dynamic entry) {
+    if (entry == null) return null;
+    if (entry is Map && entry['image'] != null) {
+      return entry['image'].toString().replaceAll('http:', 'https:');
+    }
+    if (entry is String && entry.isNotEmpty) {
+      return entry.replaceAll('http:', 'https:');
+    }
+    return null;
+  }
+
+  Widget _buildImage(dynamic entry) {
+    final url = _extractUrl(entry);
+    if (url == null || url.isEmpty) {
+      return Image(
+        fit: BoxFit.cover,
+        image: AssetImage(placeholderImage),
+      );
+    }
+    if (url.startsWith('file:')) {
+      return Image.file(
+        File(Uri.parse(url).toFilePath()),
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => Image(
+          fit: BoxFit.cover,
+          image: AssetImage(placeholderImage),
+        ),
+      );
+    }
+    return CachedNetworkImage(
+      fit: BoxFit.cover,
+      errorWidget: (context, _, __) => Image(
+        fit: BoxFit.cover,
+        image: AssetImage(placeholderImage),
+      ),
+      imageUrl: url,
+      placeholder: (context, _) => Image(
+        fit: BoxFit.cover,
+        image: AssetImage(placeholderImage),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 5,
-      color: Colors.black,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(
-          borderRadius,
+    final safeList = imageList.where((e) => e != null).toList();
+    if (safeList.isEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(borderRadius),
+        child: SizedBox.square(
+          dimension: 48,
+          child: Image(
+            fit: BoxFit.cover,
+            image: AssetImage(placeholderImage),
+          ),
         ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      margin: EdgeInsets.zero,
+      );
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(borderRadius),
       child: SizedBox.square(
-        dimension: 50,
-        child: showGrid
+        dimension: 48,
+        child: showGrid && safeList.length >= 4
             ? GridView.count(
+                padding: EdgeInsets.zero,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: imageList.length < 4 ? 1 : 2,
-                children: imageList
-                    .map(
-                      (image) => CachedNetworkImage(
-                        fit: BoxFit.cover,
-                        errorWidget: (context, _, __) => Image(
-                          fit: BoxFit.cover,
-                          image: AssetImage(placeholderImage),
-                        ),
-                        imageUrl: image['image']
-                            .toString()
-                            .replaceAll('http:', 'https:'),
-                        placeholder: (context, _) => Image(
-                          fit: BoxFit.cover,
-                          image: AssetImage(placeholderImage),
-                        ),
-                      ),
-                    )
-                    .toList(),
+                crossAxisCount: 2,
+                children: safeList.take(4).map(_buildImage).toList(),
               )
-            : CachedNetworkImage(
-                fit: BoxFit.cover,
-                errorWidget: (context, _, __) => Image(
-                  fit: BoxFit.cover,
-                  image: AssetImage(placeholderImage),
-                ),
-                imageUrl: imageList[0]['image']
-                    .toString()
-                    .replaceAll('http:', 'https:'),
-                placeholder: (context, _) => Image(
-                  fit: BoxFit.cover,
-                  image: AssetImage(placeholderImage),
-                ),
-              ),
+            : _buildImage(safeList.first),
       ),
     );
   }
@@ -87,58 +106,49 @@ class OfflineCollage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      elevation: 5,
+      elevation: 4,
       margin: const EdgeInsets.symmetric(horizontal: 8.0),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(
-          7.0,
-        ),
+        borderRadius: BorderRadius.circular(10.0),
       ),
       clipBehavior: Clip.antiAlias,
       child: SizedBox.square(
-        dimension: 50,
-        child: showGrid
+        dimension: 48,
+        child: showGrid && imageList.length >= 4
             ? GridView.count(
+                padding: EdgeInsets.zero,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: imageList.length < 4 ? 1 : 2,
-                children: imageList.map((image) {
-                  return image == null
-                      ? Image(
-                          fit: BoxFit.cover,
-                          image: AssetImage(placeholderImage),
-                        )
-                      : Image(
-                          fit: BoxFit.cover,
-                          image: FileImage(
-                            File(
-                              image['image'].toString(),
-                            ),
-                          ),
-                          errorBuilder: (context, _, __) => Image(
-                            fit: BoxFit.cover,
-                            image: AssetImage(placeholderImage),
-                          ),
-                        );
-                }).toList(),
-              )
-            : imageList[0] == null
-                ? Image(
+                crossAxisCount: 2,
+                children: imageList.take(4).map((image) {
+                  if (image == null) {
+                    return Image(
+                      fit: BoxFit.cover,
+                      image: AssetImage(placeholderImage),
+                    );
+                  }
+                  final path =
+                      image is Map ? image['image']?.toString() : '$image';
+                  if (path == null || path.isEmpty) {
+                    return Image(
+                      fit: BoxFit.cover,
+                      image: AssetImage(placeholderImage),
+                    );
+                  }
+                  return Image(
                     fit: BoxFit.cover,
-                    image: AssetImage(placeholderImage),
-                  )
-                : Image(
-                    fit: BoxFit.cover,
-                    image: FileImage(
-                      File(
-                        imageList[0]['image'].toString(),
-                      ),
-                    ),
+                    image: FileImage(File(path)),
                     errorBuilder: (context, _, __) => Image(
                       fit: BoxFit.cover,
                       image: AssetImage(placeholderImage),
                     ),
-                  ),
+                  );
+                }).toList(),
+              )
+            : Image(
+                fit: BoxFit.cover,
+                image: AssetImage(placeholderImage),
+              ),
       ),
     );
   }

@@ -23,6 +23,12 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class HomePage extends StatefulWidget {
+  static void Function(int)? _tabSwitcher;
+
+  static void switchTab(int index) {
+    _tabSwitcher?.call(index);
+  }
+
   @override
   _HomePageState createState() => _HomePageState();
 }
@@ -163,7 +169,16 @@ class _HomePageState extends State<HomePage> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    HomePage._tabSwitcher = _onItemTapped;
+  }
+
+  @override
   void dispose() {
+    if (HomePage._tabSwitcher == _onItemTapped) {
+      HomePage._tabSwitcher = null;
+    }
     _pageController.dispose();
     _scrollController.dispose();
     _selectedIndex.dispose();
@@ -189,60 +204,93 @@ class _HomePageState extends State<HomePage> {
                   ValueListenableBuilder<int>(
                     valueListenable: _selectedIndex,
                     builder: (context, indexValue, _) {
-                      return NavigationRail(
-                        minWidth: 72.0,
-                        groupAlignment: 0.0,
-                        backgroundColor: EclipseColors.navBg(context),
-                        selectedIndex: indexValue,
-                        onDestinationSelected: _onItemTapped,
-                        labelType: screenWidth > 950
-                            ? NavigationRailLabelType.all
-                            : NavigationRailLabelType.selected,
-                        selectedLabelTextStyle: TextStyle(
-                          color: EclipseColors.accent(context),
-                          fontWeight: FontWeight.w600,
-                          fontSize: 11,
-                        ),
-                        unselectedLabelTextStyle: TextStyle(
-                          color: EclipseColors.textSecondary(context),
-                          fontSize: 11,
-                        ),
-                        selectedIconTheme: IconThemeData(
-                          color: EclipseColors.accent(context),
-                        ),
-                        unselectedIconTheme: IconThemeData(
-                          color: EclipseColors.textSecondary(context),
-                        ),
-                        useIndicator: true,
-                        indicatorColor: EclipseColors.accentBg(context),
-                        destinations: [
-                          NavigationRailDestination(
-                            icon: const Icon(Icons.home_outlined),
-                            selectedIcon: const Icon(Icons.home_rounded),
-                            label: Text(AppLocalizations.of(context)!.home),
-                          ),
-                          NavigationRailDestination(
-                            icon: const Icon(Icons.graphic_eq_rounded),
-                            label:
-                                Text(AppLocalizations.of(context)!.equalizer),
-                          ),
-                          NavigationRailDestination(
-                            icon: const Icon(Icons.queue_music_rounded),
-                            label:
-                                Text(AppLocalizations.of(context)!.playlists),
-                          ),
-                          NavigationRailDestination(
-                            icon: const Icon(Icons.library_music_outlined),
-                            selectedIcon:
-                                const Icon(Icons.library_music_rounded),
-                            label: Text(AppLocalizations.of(context)!.library),
-                          ),
-                          NavigationRailDestination(
-                            icon: const Icon(Icons.settings_outlined),
-                            selectedIcon: const Icon(Icons.settings_rounded),
-                            label: Text(AppLocalizations.of(context)!.settings),
-                          ),
-                        ],
+                      return LayoutBuilder(
+                        builder: (context, constraints) {
+                          return SingleChildScrollView(
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: constraints.maxHeight,
+                              ),
+                              child: IntrinsicHeight(
+                                child: NavigationRail(
+                                  minWidth: 72.0,
+                                  groupAlignment: 0.0,
+                                  backgroundColor: EclipseColors.isDark(context)
+                                      ? EclipseColors.navBg(context)
+                                      : EclipseColors.cardElevated(context),
+                                  selectedIndex: indexValue,
+                                  onDestinationSelected: _onItemTapped,
+                                  labelType: screenWidth > 950
+                                      ? NavigationRailLabelType.all
+                                      : NavigationRailLabelType.selected,
+                                  selectedLabelTextStyle: TextStyle(
+                                    color: EclipseColors.accent(context),
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 11,
+                                  ),
+                                  unselectedLabelTextStyle: TextStyle(
+                                    color:
+                                        EclipseColors.textSecondary(context),
+                                    fontSize: 11,
+                                  ),
+                                  selectedIconTheme: IconThemeData(
+                                    color: EclipseColors.accent(context),
+                                  ),
+                                  unselectedIconTheme: IconThemeData(
+                                    color:
+                                        EclipseColors.textSecondary(context),
+                                  ),
+                                  useIndicator: false,
+                                  destinations: [
+                                    NavigationRailDestination(
+                                      icon: const Icon(Icons.home_outlined),
+                                      selectedIcon:
+                                          const Icon(Icons.home_rounded),
+                                      label: Text(
+                                        AppLocalizations.of(context)!.home,
+                                      ),
+                                    ),
+                                    NavigationRailDestination(
+                                      icon:
+                                          const Icon(Icons.graphic_eq_rounded),
+                                      label: Text(
+                                        AppLocalizations.of(context)!.equalizer,
+                                      ),
+                                    ),
+                                    NavigationRailDestination(
+                                      icon: const Icon(
+                                        Icons.queue_music_rounded,
+                                      ),
+                                      label: Text(
+                                        AppLocalizations.of(context)!.playlists,
+                                      ),
+                                    ),
+                                    NavigationRailDestination(
+                                      icon: const Icon(
+                                        Icons.library_music_outlined,
+                                      ),
+                                      selectedIcon: const Icon(
+                                        Icons.library_music_rounded,
+                                      ),
+                                      label: Text(
+                                        AppLocalizations.of(context)!.library,
+                                      ),
+                                    ),
+                                    NavigationRailDestination(
+                                      icon:
+                                          const Icon(Icons.settings_outlined),
+                                      selectedIcon:
+                                          const Icon(Icons.settings_rounded),
+                                      label: Text(
+                                        AppLocalizations.of(context)!.settings,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       );
                     },
                   ),
@@ -304,6 +352,25 @@ class _HomePageState extends State<HomePage> {
                                               return EclipseHeader(
                                                 eyebrow: 'Listen Now',
                                                 title: 'Hi There, $firstName',
+                                                trailing: Container(
+                                                  width: 38,
+                                                  height: 38,
+                                                  decoration: BoxDecoration(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                      12,
+                                                    ),
+                                                    border: Border.all(
+                                                      color: EclipseColors
+                                                          .border(context),
+                                                    ),
+                                                  ),
+                                                  clipBehavior: Clip.antiAlias,
+                                                  child: Image.asset(
+                                                    'assets/ic_launcher.png',
+                                                    fit: BoxFit.cover,
+                                                  ),
+                                                ),
                                               );
                                             },
                                           ),
@@ -414,7 +481,9 @@ class _HomePageState extends State<HomePage> {
                 builder: (context, indexValue, _) {
                   return Container(
                     decoration: BoxDecoration(
-                      color: EclipseColors.navBg(context),
+                      color: EclipseColors.isDark(context)
+                          ? EclipseColors.navBg(context)
+                          : EclipseColors.cardElevated(context),
                       border: Border(
                         top: BorderSide(
                           color: EclipseColors.border(context),
@@ -493,8 +562,9 @@ class _NavTabItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = EclipseColors.isDark(context);
     final color = active
-        ? EclipseColors.primary
+        ? EclipseColors.accent(context)
         : EclipseColors.textSecondary(context);
     return Expanded(
       child: InkWell(
@@ -503,8 +573,17 @@ class _NavTabItem extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(active ? activeIcon : icon, color: color, size: 24),
-            const SizedBox(height: 3),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+              decoration: BoxDecoration(
+                color: (isDark && active)
+                    ? EclipseColors.cardSecondary(context)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Icon(active ? activeIcon : icon, color: color, size: 24),
+            ),
+            const SizedBox(height: 2),
             Text(
               label,
               maxLines: 1,

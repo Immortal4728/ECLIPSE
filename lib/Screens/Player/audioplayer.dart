@@ -22,6 +22,7 @@ import 'package:blackhole/Helpers/lyrics.dart';
 import 'package:blackhole/Helpers/mediaitem_converter.dart';
 import 'package:blackhole/Screens/Common/song_list.dart';
 import 'package:blackhole/Screens/Search/albums.dart';
+import 'package:blackhole/theme/eclipse_tokens.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flip_card/flip_card.dart';
 import 'package:flutter/cupertino.dart';
@@ -200,7 +201,20 @@ class _PlayScreenState extends State<PlayScreen> {
         stream: audioHandler.mediaItem,
         builder: (context, snapshot) {
           final MediaItem? mediaItem = snapshot.data;
-          if (mediaItem == null) return const SizedBox();
+          if (mediaItem == null) {
+            return Scaffold(
+              backgroundColor: EclipseColors.bg(context),
+              appBar: AppBar(
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                leading: IconButton(
+                  icon: const Icon(Icons.expand_more_rounded),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ),
+              body: const Center(child: CircularProgressIndicator()),
+            );
+          }
           final offline =
               !mediaItem.extras!['url'].toString().startsWith('http');
           mediaItem.artUri.toString().startsWith('file')
@@ -706,13 +720,13 @@ class _PlayScreenState extends State<PlayScreen> {
                             ? [
                                 if (gradientType == 'halfDark' ||
                                     gradientType == 'fullDark')
-                                  value?[1] ?? Colors.grey[900]!
+                                  value?[1] ?? EclipseColors.surfaceCardDark
                                 else
-                                  value?[0] ?? Colors.grey[900]!,
+                                  value?[0] ?? EclipseColors.surfaceCardDark,
                                 if (gradientType == 'fullMix')
-                                  value?[1] ?? Colors.black
+                                  value?[1] ?? EclipseColors.bgDark
                                 else
-                                  Colors.black
+                                  EclipseColors.bgDark
                               ]
                             : [
                                 value?[0] ?? const Color(0xfff5f9ff),
@@ -789,8 +803,10 @@ class ControlButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final MediaItem mediaItem = audioHandler.mediaItem.value!;
-    final bool online = mediaItem.extras!['url'].toString().startsWith('http');
+    final MediaItem? mediaItem = audioHandler.mediaItem.value;
+    if (mediaItem == null) return const SizedBox();
+    final bool online =
+        (mediaItem.extras?['url'] ?? '').toString().startsWith('http');
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceAround,
       mainAxisSize: MainAxisSize.min,

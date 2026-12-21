@@ -1,12 +1,11 @@
-import 'package:blackhole/CustomWidgets/empty_screen.dart';
-import 'package:blackhole/CustomWidgets/gradient_containers.dart';
 import 'package:blackhole/CustomWidgets/like_button.dart';
 import 'package:blackhole/CustomWidgets/miniplayer.dart';
 import 'package:blackhole/Services/player_service.dart';
+import 'package:blackhole/theme/eclipse_tokens.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
-import 'package:hive/hive.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
 class RecentlyPlayed extends StatefulWidget {
   @override
@@ -15,153 +14,210 @@ class RecentlyPlayed extends StatefulWidget {
 
 class _RecentlyPlayedState extends State<RecentlyPlayed> {
   List _songs = [];
-  bool added = false;
 
-  Future<void> getSongs() async {
-    _songs = Hive.box('cache').get('recentSongs', defaultValue: []) as List;
-    added = true;
-    setState(() {});
+  @override
+  void initState() {
+    super.initState();
+    _songs = List.from(
+      Hive.box('cache').get('recentSongs', defaultValue: []) as List,
+    );
+  }
+
+  void _clearAll() {
+    Hive.box('cache').put('recentSongs', []);
+    setState(() {
+      _songs = [];
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!added) {
-      getSongs();
-    }
-
-    return GradientContainer(
-      child: Column(
-        children: [
-          Expanded(
-            child: Scaffold(
-              backgroundColor: Colors.transparent,
-              appBar: AppBar(
-                title: Text(AppLocalizations.of(context)!.lastSession),
-                centerTitle: true,
-                backgroundColor: Theme.of(context).brightness == Brightness.dark
-                    ? Colors.transparent
-                    : Theme.of(context).colorScheme.secondary,
-                elevation: 0,
-                actions: [
-                  IconButton(
-                    onPressed: () {
-                      Hive.box('cache').put('recentSongs', []);
-                      setState(() {
-                        _songs = [];
-                      });
-                    },
-                    tooltip: AppLocalizations.of(context)!.clearAll,
-                    icon: const Icon(Icons.clear_all_rounded),
-                  ),
-                ],
+    return Scaffold(
+      backgroundColor: EclipseColors.bg(context),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            EclipseHeader(
+              eyebrow: 'Library',
+              title: 'Listening History',
+              leading: EclipseIconButton(
+                icon: Icons.arrow_back_rounded,
+                tooltip: 'Back',
+                onTap: () => Navigator.pop(context),
               ),
-              body: _songs.isEmpty
-                  ? emptyScreen(
-                      context,
-                      3,
-                      AppLocalizations.of(context)!.nothingTo,
-                      15,
-                      AppLocalizations.of(context)!.showHere,
-                      50.0,
-                      AppLocalizations.of(context)!.playSomething,
-                      23.0,
-                    )
-                  : ListView.builder(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.only(top: 10, bottom: 10),
-                      shrinkWrap: true,
-                      itemCount: _songs.length,
-                      itemExtent: 70.0,
-                      itemBuilder: (context, index) {
-                        return _songs.isEmpty
-                            ? const SizedBox()
-                            : Dismissible(
-                                key: Key(_songs[index]['id'].toString()),
-                                direction: DismissDirection.endToStart,
-                                background: const ColoredBox(
-                                  color: Colors.redAccent,
-                                  child: Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 15.0,
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.end,
-                                      children: [
-                                        Icon(Icons.delete_outline_rounded),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                onDismissed: (direction) {
-                                  _songs.removeAt(index);
-                                  setState(() {});
-                                  Hive.box('cache').put('recentSongs', _songs);
-                                },
-                                child: ListTile(
-                                  leading: Card(
-                                    margin: EdgeInsets.zero,
-                                    elevation: 5,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(7.0),
-                                    ),
-                                    clipBehavior: Clip.antiAlias,
-                                    child: SizedBox.square(
-                                      dimension: 55.0,
-                                      child: CachedNetworkImage(
-                                        fit: BoxFit.cover,
-                                        errorWidget: (context, _, __) =>
-                                            const Image(
-                                          fit: BoxFit.cover,
-                                          image: AssetImage('assets/cover.jpg'),
-                                        ),
-                                        imageUrl: _songs[index]['image']
-                                            .toString()
-                                            .replaceAll('http:', 'https:'),
-                                        placeholder: (context, url) =>
-                                            const Image(
-                                          fit: BoxFit.cover,
-                                          image: AssetImage('assets/cover.jpg'),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  trailing: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      // DownloadButton(
-                                      //   data: _songs[index] as Map,
-                                      //   icon: 'download',
-                                      // ),
-                                      LikeButton(
-                                        mediaItem: null,
-                                        data: _songs[index] as Map,
-                                      ),
-                                    ],
-                                  ),
-                                  title: Text(
-                                    '${_songs[index]["title"]}',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  subtitle: Text(
-                                    '${_songs[index]["artist"]}',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  onTap: () {
-                                    PlayerInvoke.init(
-                                      songsList: _songs,
-                                      index: index,
-                                      isOffline: false,
-                                    );
-                                    Navigator.pushNamed(context, '/player');
-                                  },
-                                ),
-                              );
-                      },
+              trailing: _songs.isEmpty
+                  ? null
+                  : EclipseIconButton(
+                      icon: Icons.clear_all_rounded,
+                      tooltip: AppLocalizations.of(context)!.clearAll,
+                      onTap: _clearAll,
                     ),
             ),
-          ),
-          MiniPlayer(),
-        ],
+            Expanded(
+              child: _songs.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 64,
+                              height: 64,
+                              decoration: BoxDecoration(
+                                color: EclipseColors.accentBg(context),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.history_rounded,
+                                size: 32,
+                                color: EclipseColors.accent(context),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'No Listening History Yet',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: EclipseColors.textPrimary(context),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Songs you play will show up here.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: EclipseColors.textSecondary(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : ListView(
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            '${_songs.length} Recent Tracks · Swipe left to remove',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: EclipseColors.textSecondary(context),
+                            ),
+                          ),
+                        ),
+                        EclipseCard(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          children: [
+                            for (int index = 0; index < _songs.length; index++)
+                              if (_songs[index] is Map) ...[
+                                Dismissible(
+                                  key: Key(
+                                    '${_songs[index]['id']}_$index',
+                                  ),
+                                  direction: DismissDirection.endToStart,
+                                  background: Container(
+                                    alignment: Alignment.centerRight,
+                                    padding: const EdgeInsets.only(right: 18),
+                                    color: EclipseColors.error.withOpacity(0.2),
+                                    child: const Icon(
+                                      Icons.delete_outline_rounded,
+                                      color: EclipseColors.error,
+                                    ),
+                                  ),
+                                  onDismissed: (_) {
+                                    setState(() {
+                                      _songs.removeAt(index);
+                                    });
+                                    Hive.box('cache')
+                                        .put('recentSongs', _songs);
+                                  },
+                                  child: ListTile(
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 3,
+                                    ),
+                                    leading: ClipRRect(
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: SizedBox.square(
+                                        dimension: 48,
+                                        child: CachedNetworkImage(
+                                          fit: BoxFit.cover,
+                                          imageUrl:
+                                              (_songs[index]['image'] ?? '')
+                                                  .toString()
+                                                  .replaceAll(
+                                                    'http:',
+                                                    'https:',
+                                                  ),
+                                          errorWidget: (_, __, ___) =>
+                                              Image.asset(
+                                            'assets/cover.jpg',
+                                            fit: BoxFit.cover,
+                                          ),
+                                          placeholder: (_, __) => Image.asset(
+                                            'assets/cover.jpg',
+                                            fit: BoxFit.cover,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    title: Text(
+                                      '${_songs[index]["title"] ?? "Unknown"}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color:
+                                            EclipseColors.textPrimary(context),
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      '${_songs[index]["artist"] ?? ""}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: EclipseColors.textSecondary(
+                                          context,
+                                        ),
+                                      ),
+                                    ),
+                                    trailing: LikeButton(
+                                      mediaItem: null,
+                                      data: _songs[index] as Map,
+                                    ),
+                                    onTap: () {
+                                      PlayerInvoke.init(
+                                        songsList: _songs,
+                                        index: index,
+                                        isOffline: false,
+                                      );
+                                      Navigator.pushNamed(context, '/player');
+                                    },
+                                  ),
+                                ),
+                                if (index < _songs.length - 1)
+                                  Divider(
+                                    height: 1,
+                                    indent: 70,
+                                    color: EclipseColors.border(context),
+                                  ),
+                              ],
+                          ],
+                        ),
+                      ],
+                    ),
+            ),
+            MiniPlayer(),
+          ],
+        ),
       ),
     );
   }

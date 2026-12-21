@@ -15,7 +15,7 @@ class YtMusicService {
     'key': 'AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30'
   };
   static const userAgent =
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:88.0) Gecko/20100101 Firefox/88.0';
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
   static const Map<String, String> endpoints = {
     'search': 'search',
     'browse': 'browse',
@@ -56,11 +56,9 @@ class YtMusicService {
     return {
       'user-agent': userAgent,
       'accept': '*/*',
-      'accept-encoding': 'gzip, deflate',
       'content-type': 'application/json',
-      'content-encoding': 'gzip',
       'origin': httpsYtmDomain,
-      'cookie': 'CONSENT=YES+1'
+      'cookie': 'CONSENT=YES+1',
     };
   }
 
@@ -256,47 +254,124 @@ class YtMusicService {
 
       final List finalResults =
           nav(results, ['sectionListRenderer', 'contents']) as List? ?? [];
-      for (final sectionItem in finalResults) {
-        final sectionSearchResults = [];
-        final String sectionTitle = nav(sectionItem, [
-          'musicShelfRenderer',
-          'title',
-          'runs',
-          0,
-          'text',
-        ]).toString();
-        final List sectionChildItems =
-            nav(sectionItem, ['musicShelfRenderer', 'contents']) as List? ?? [];
+      final Map<String, List<Map>> grouped = {};
 
-        for (final childItem in sectionChildItems) {
-          final List images = (nav(childItem, [
-            'musicResponsiveListItemRenderer',
-            'thumbnail',
-            'musicThumbnailRenderer',
-            'thumbnail',
-            'thumbnails'
-          ]) as List)
+      void parseCardShelf(Map card) {
+        try {
+          final String title =
+              nav(card, ['title', 'runs', 0, 'text'])?.toString() ?? '';
+          final List subtitleRuns =
+              nav(card, ['subtitle', 'runs']) as List? ?? [];
+          final String videoId = nav(card, ['onTap', 'watchEndpoint', 'videoId'])
+                  ?.toString() ??
+              nav(card, ['title', 'runs', 0, 'navigationEndpoint', 'watchEndpoint', 'videoId'])
+                  ?.toString() ??
+              '';
+          final String browseId =
+              nav(card, ['onTap', 'browseEndpoint', 'browseId'])?.toString() ??
+                  '';
+          final List images = (nav(card, [
+                'thumbnail',
+                'musicThumbnailRenderer',
+                'thumbnail',
+                'thumbnails',
+              ]) as List? ??
+                  [])
               .map((e) => e['url'])
+              .where((u) => u != null)
               .toList();
-          final String title = nav(childItem, [
-            'musicResponsiveListItemRenderer',
-            'flexColumns',
-            0,
-            'musicResponsiveListItemFlexColumnRenderer',
-            'text',
-            'runs',
-            0,
-            'text'
-          ]).toString();
-          final List subtitleList = nav(childItem, [
-            'musicResponsiveListItemRenderer',
-            'flexColumns',
-            1,
-            'musicResponsiveListItemFlexColumnRenderer',
-            'text',
-            'runs'
-          ]) as List;
-          // Logger.root.info('Looping child elements of "$title"');
+          if (title.isEmpty || images.isEmpty) return;
+
+          int count = 0;
+          String type = '';
+          String artist = '';
+          String duration = '';
+          String subtitle = '';
+          for (final element in subtitleRuns) {
+            final t = element['text']?.toString() ?? '';
+            subtitle += t;
+            if (t.trim() == '•') {
+              count++;
+            } else if (count == 0) {
+              type += t;
+            } else if (count == 1) {
+              artist += t.trim() == '&' ? ', ' : t;
+            } else if (count == 2) {
+              duration += t;
+            }
+          }
+          type = type.trim();
+          final id = (type == 'Song' || type == 'Video' || videoId.isNotEmpty)
+              ? videoId
+              : browseId;
+          if (id.isEmpty) return;
+          final effectiveType =
+              type.isEmpty ? (videoId.isNotEmpty ? 'Song' : 'Playlist') : type;
+          final sectionName = effectiveType == 'Song'
+              ? 'Songs'
+              : effectiveType == 'Artist'
+                  ? 'Artists'
+                  : effectiveType == 'Album' || effectiveType == 'Single'
+                      ? 'Albums'
+                      : effectiveType == 'Playlist'
+                          ? 'Playlists'
+                          : 'Songs';
+          grouped.putIfAbsent(sectionName, () => []).add({
+            'id': id,
+            'type': effectiveType,
+            'title': title,
+            'artist': effectiveType == 'Artist' ? title : artist.trim(),
+            'album': '',
+            'duration': duration.trim(),
+            'views': '',
+            'year': '',
+            'countSongs': '',
+            'subtitle': subtitle,
+            'image': images.last,
+            'images': images,
+            'subscribers': '',
+          });
+        } catch (e) {
+          Logger.root.warning('Error parsing musicCardShelfRenderer: $e');
+        }
+      }
+
+      void parseResponsiveItem(Map childItem, String fallbackSection) {
+        try {
+          final renderer = childItem['musicResponsiveListItemRenderer'];
+          if (renderer is! Map) return;
+          final List images = (nav(renderer, [
+                'thumbnail',
+                'musicThumbnailRenderer',
+                'thumbnail',
+                'thumbnails',
+              ]) as List? ??
+                  [])
+              .map((e) => e['url'])
+              .where((u) => u != null)
+              .toList();
+          if (images.isEmpty) return;
+
+          final String title = nav(renderer, [
+                'flexColumns',
+                0,
+                'musicResponsiveListItemFlexColumnRenderer',
+                'text',
+                'runs',
+                0,
+                'text',
+              ])?.toString() ??
+              '';
+          if (title.isEmpty) return;
+
+          final List subtitleList = nav(renderer, [
+                'flexColumns',
+                1,
+                'musicResponsiveListItemFlexColumnRenderer',
+                'text',
+                'runs',
+              ]) as List? ??
+              [];
           int count = 0;
           String type = '';
           String album = '';
@@ -308,76 +383,172 @@ class YtMusicService {
           String countSongs = '';
           String subscribers = '';
           for (final element in subtitleList) {
-            // ignore: use_string_buffers
-            subtitle += element['text'].toString();
-            if (element['text'].trim() == '•') {
+            final t = element['text']?.toString() ?? '';
+            subtitle += t;
+            if (t.trim() == '•') {
               count++;
             } else {
               if (count == 0) {
-                type += element['text'].toString();
-              }
-              if (count == 1) {
-                if (sectionTitle == 'Artists') {
-                  subscribers += element['text'].toString();
+                type += t;
+              } else if (count == 1) {
+                if (fallbackSection == 'Artists') {
+                  subscribers += t;
                 } else {
-                  if (element['text'].toString().trim() == '&') {
-                    artist += ', ';
-                  } else {
-                    artist += element['text'].toString();
-                  }
+                  artist += t.trim() == '&' ? ', ' : t;
                 }
               } else if (count == 2) {
-                if (sectionTitle == 'Songs') {
-                  album += element['text'].toString();
-                }
-                if (sectionTitle == 'Videos') {
-                  views += element['text'].toString();
-                }
-                if (sectionTitle == 'Albums') {
-                  year += element['text'].toString();
-                }
-                if (sectionTitle.toLowerCase().contains('playlist')) {
-                  countSongs += element['text'].toString();
+                if (fallbackSection == 'Songs') {
+                  album += t;
+                } else if (fallbackSection == 'Videos') {
+                  views += t;
+                } else if (fallbackSection == 'Albums') {
+                  year += t;
+                } else if (fallbackSection.toLowerCase().contains('playlist')) {
+                  countSongs += t;
                 }
               } else if (count == 3) {
-                duration += element['text'].toString();
+                duration += t;
               }
             }
           }
-          final List idNav = (type == 'Song' || type == 'Video')
-              ? [
-                  'musicResponsiveListItemRenderer',
-                  'playlistItemData',
-                  'videoId'
-                ]
-              : [
-                  'musicResponsiveListItemRenderer',
-                  'navigationEndpoint',
-                  'browseEndpoint',
-                  'browseId'
-                ];
-          final String id = nav(childItem, idNav).toString();
-          sectionSearchResults.add({
+          type = type.trim();
+          final String videoId = nav(renderer, ['playlistItemData', 'videoId'])
+                  ?.toString() ??
+              nav(renderer, [
+                'flexColumns',
+                0,
+                'musicResponsiveListItemFlexColumnRenderer',
+                'text',
+                'runs',
+                0,
+                'navigationEndpoint',
+                'watchEndpoint',
+                'videoId',
+              ])?.toString() ??
+              nav(renderer, [
+                'overlay',
+                'musicItemThumbnailOverlayRenderer',
+                'content',
+                'musicPlayButtonRenderer',
+                'playNavigationEndpoint',
+                'watchEndpoint',
+                'videoId',
+              ])?.toString() ??
+              '';
+          final String browseId =
+              nav(renderer, ['navigationEndpoint', 'browseEndpoint', 'browseId'])
+                      ?.toString() ??
+                  '';
+          final bool isPlayable = type == 'Song' ||
+              type == 'Video' ||
+              (type.isEmpty && videoId.isNotEmpty);
+          final String id = isPlayable ? videoId : browseId;
+          if (id.isEmpty) return;
+
+          final String sectionName = fallbackSection.isNotEmpty &&
+                  fallbackSection != 'null'
+              ? fallbackSection
+              : (type == 'Song'
+                  ? 'Songs'
+                  : type == 'Video'
+                      ? 'Songs'
+                      : type == 'Artist'
+                          ? 'Artists'
+                          : (type == 'Album' || type == 'Single')
+                              ? 'Albums'
+                              : type == 'Playlist'
+                                  ? 'Playlists'
+                                  : 'Songs');
+          grouped.putIfAbsent(sectionName, () => []).add({
             'id': id,
-            'type': type,
+            'type': type == 'Video' ? 'Song' : (type.isEmpty ? 'Song' : type),
             'title': title,
-            'artist': type == 'Artist' ? title : artist,
-            'album': album,
-            'duration': duration,
-            'views': views,
-            'year': year,
-            'countSongs': countSongs,
+            'artist': type == 'Artist' ? title : artist.trim(),
+            'album': album.trim(),
+            'duration': duration.trim(),
+            'views': views.trim(),
+            'year': year.trim(),
+            'countSongs': countSongs.trim(),
             'subtitle': subtitle,
-            'image': images.first,
+            'image': images.last,
             'images': images,
-            'subscribers': subscribers,
+            'subscribers': subscribers.trim(),
           });
+        } catch (e) {
+          Logger.root.warning('Error parsing responsive item: $e');
         }
-        if (sectionSearchResults.isNotEmpty) {
-          searchResults.add({
-            'title': sectionTitle,
-            'items': sectionSearchResults,
-          });
+      }
+
+      for (final sectionItem in finalResults) {
+        if (sectionItem is! Map) continue;
+        // 1. New top hero card
+        if (sectionItem.containsKey('musicCardShelfRenderer')) {
+          parseCardShelf(sectionItem['musicCardShelfRenderer'] as Map);
+          final nested =
+              nav(sectionItem, ['musicCardShelfRenderer', 'contents']) as List?;
+          if (nested != null) {
+            for (final c in nested) {
+              if (c is Map) parseResponsiveItem(c, '');
+            }
+          }
+        }
+        // 2. Legacy musicShelfRenderer
+        if (sectionItem.containsKey('musicShelfRenderer')) {
+          final String sectionTitle = nav(sectionItem, [
+                'musicShelfRenderer',
+                'title',
+                'runs',
+                0,
+                'text',
+              ])?.toString() ??
+              '';
+          final List sectionChildItems =
+              nav(sectionItem, ['musicShelfRenderer', 'contents']) as List? ??
+                  [];
+          for (final childItem in sectionChildItems) {
+            if (childItem is Map) parseResponsiveItem(childItem, sectionTitle);
+          }
+        }
+        // 3. New itemSectionRenderer format (2025/2026 YT Music response)
+        if (sectionItem.containsKey('itemSectionRenderer')) {
+          final List items =
+              nav(sectionItem, ['itemSectionRenderer', 'contents']) as List? ??
+                  [];
+          for (final childItem in items) {
+            if (childItem is! Map) continue;
+            if (childItem.containsKey('musicShelfRenderer')) {
+              final String sectionTitle = nav(childItem, [
+                    'musicShelfRenderer',
+                    'title',
+                    'runs',
+                    0,
+                    'text',
+                  ])?.toString() ??
+                  '';
+              final List shelfItems = nav(
+                    childItem,
+                    ['musicShelfRenderer', 'contents'],
+                  ) as List? ??
+                  [];
+              for (final si in shelfItems) {
+                if (si is Map) parseResponsiveItem(si, sectionTitle);
+              }
+            } else {
+              parseResponsiveItem(childItem, '');
+            }
+          }
+        }
+      }
+
+      const preferredOrder = ['Songs', 'Albums', 'Artists', 'Playlists'];
+      for (final key in preferredOrder) {
+        if (grouped.containsKey(key) && grouped[key]!.isNotEmpty) {
+          searchResults.add({'title': key, 'items': grouped[key]!});
+        }
+      }
+      for (final entry in grouped.entries) {
+        if (!preferredOrder.contains(entry.key) && entry.value.isNotEmpty) {
+          searchResults.add({'title': entry.key, 'items': entry.value});
         }
       }
       return searchResults;

@@ -214,9 +214,10 @@ class _SearchBarState extends State<SearchBar> {
                         text: AppLocalizations.of(context)!.cantFind,
                       ),
                       TextSpan(
-                        text: AppLocalizations.of(context)!.searchYt,
+                        text: 'Search on YT Music',
                         style: TextStyle(
-                          color: Theme.of(context).textTheme.bodyLarge!.color,
+                          color: Theme.of(context).colorScheme.secondary,
+                          fontWeight: FontWeight.w600,
                         ),
                         recognizer: TapGestureRecognizer()
                           ..onTap = () {

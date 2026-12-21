@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
@@ -39,6 +40,7 @@ class AudioPlayerHandlerImpl extends BaseAudioHandler
   // late String stationType = 'entity';
   late bool cacheSong;
   final _equalizer = AndroidEqualizer();
+  final _loudnessEnhancer = AndroidLoudnessEnhancer();
 
   Box downloadsBox = Hive.box('downloads');
   final List<String> refreshLinks = [];
@@ -250,7 +252,9 @@ class AudioPlayerHandlerImpl extends BaseAudioHandler
     _player!.processingStateStream.listen((state) {
       if (state == ProcessingState.completed) {
         stop();
-        _player!.seek(Duration.zero, index: 0);
+        if (_playlist.children.isNotEmpty) {
+          _player!.seek(Duration.zero, index: 0);
+        }
       }
     });
     // Broadcast the current queue.
@@ -366,9 +370,15 @@ class AudioPlayerHandlerImpl extends BaseAudioHandler
 
   AudioSource? _itemToSource(MediaItem mediaItem) {
     AudioSource? audioSource;
-    if (mediaItem.artUri.toString().startsWith('file:')) {
-      audioSource =
-          AudioSource.uri(Uri.file(mediaItem.extras!['url'].toString()));
+    final rawUrl = mediaItem.extras?['url']?.toString() ?? '';
+    final isLocalPath = rawUrl.isNotEmpty &&
+        !rawUrl.startsWith('http://') &&
+        !rawUrl.startsWith('https://');
+    if (mediaItem.artUri.toString().startsWith('file:') || isLocalPath) {
+      final uri = rawUrl.startsWith('file:') || rawUrl.startsWith('content:')
+          ? Uri.parse(rawUrl)
+          : Uri.file(rawUrl);
+      audioSource = AudioSource.uri(uri);
     } else {
       if (downloadsBox.containsKey(mediaItem.id) && useDown) {
         audioSource = AudioSource.uri(
@@ -521,33 +531,36 @@ class AudioPlayerHandlerImpl extends BaseAudioHandler
   }
 
   Future<void> startService() async {
-    final bool withPipeline =
-        Hive.box('settings').get('supportEq', defaultValue: true) as bool;
-    if (withPipeline && Platform.isAndroid) {
-      Logger.root.info('starting with eq pipeline');
+    if (Platform.isAndroid) {
+      Logger.root.info('starting with eq + loudness pipeline');
       final AudioPipeline pipeline = AudioPipeline(
         androidAudioEffects: [
           _equalizer,
+          _loudnessEnhancer,
         ],
       );
-      _player = AudioPlayer(audioPipeline: pipeline);
+      _player = AudioPlayer(
+        audioPipeline: pipeline,
+        audioLoadConfiguration: AudioLoadConfiguration(
+          androidLoadControl: AndroidLoadControl(
+            minBufferDuration: const Duration(seconds: 20),
+            maxBufferDuration: const Duration(seconds: 50),
+            bufferForPlaybackDuration: const Duration(milliseconds: 1200),
+            bufferForPlaybackAfterRebufferDuration: const Duration(seconds: 3),
+          ),
+        ),
+      );
 
-      // Enable equalizer if used earlier
-      Logger.root.info('setting eq enabled');
-      final eqValue =
-          Hive.box('settings').get('setEqualizer', defaultValue: false) as bool;
-      _equalizer.setEnabled(eqValue);
+      // Always keep EQ pipeline attached so stale Hive flags never disable it
+      Hive.box('settings').put('supportEq', true);
 
-      // set equalizer params & bands
-      _equalizer.parameters.then((value) {
-        Logger.root.info('setting eq params');
-        _equalizerParams ??= value;
+      await _reapplyAudioEffects();
 
-        final List<AndroidEqualizerBand> bands = _equalizerParams!.bands;
-        for (final e in bands) {
-          final gain = Hive.box('settings')
-              .get('equalizerBand${e.index}', defaultValue: 0.0) as double;
-          _equalizerParams!.bands[e.index].setGain(gain);
+      // Re-apply hardware DSP whenever ExoPlayer allocates or switches an
+      // Android audio session (e.g. starting playback from Home or changing tracks).
+      _player!.androidAudioSessionIdStream.distinct().listen((sessionId) {
+        if (sessionId != null) {
+          _reapplyAudioEffects();
         }
       });
     } else {
@@ -605,11 +618,19 @@ class AudioPlayerHandlerImpl extends BaseAudioHandler
   }
 
   Future<void> skipToMediaItem(String id) async {
-    final index = queue.value.indexWhere((item) => item.id == id);
-    _player!.seek(
+    int index = queue.value.indexWhere((item) => item.id == id);
+    if (index < 0 && _playlist.children.isNotEmpty) {
+      index = 0;
+    }
+    if (index < 0) return;
+    final targetIndex = _player!.shuffleModeEnabled &&
+            _player!.shuffleIndices != null &&
+            index < _player!.shuffleIndices!.length
+        ? _player!.shuffleIndices![index]
+        : index;
+    await _player!.seek(
       Duration.zero,
-      index:
-          _player!.shuffleModeEnabled ? _player!.shuffleIndices![index] : index,
+      index: targetIndex,
     );
   }
 
@@ -740,7 +761,10 @@ class AudioPlayerHandlerImpl extends BaseAudioHandler
   }
 
   @override
-  Future<void> seek(Duration position) => _player!.seek(position);
+  Future<void> seek(Duration position) async {
+    if (_player == null || _playlist.children.isEmpty) return;
+    await _player!.seek(position);
+  }
 
   @override
   Future<void> stop() async {
@@ -777,12 +801,40 @@ class AudioPlayerHandlerImpl extends BaseAudioHandler
 
     if (name == 'setBandGain') {
       final bandIdx = extras!['band'] as int;
-      final gain = extras['gain'] as double;
-      _equalizerParams!.bands[bandIdx].setGain(gain);
+      final gain = (extras['gain'] as num).toDouble();
+      if (_equalizerParams != null &&
+          bandIdx >= 0 &&
+          bandIdx < _equalizerParams!.bands.length) {
+        final clamped = gain.clamp(
+          _equalizerParams!.minDecibels,
+          _equalizerParams!.maxDecibels,
+        );
+        _equalizerParams!.bands[bandIdx].setGain(clamped);
+      }
+      _applyLimiterAndGain();
     }
 
     if (name == 'setEqualizer') {
-      _equalizer.setEnabled(extras!['value'] as bool);
+      final enabled = extras!['value'] as bool;
+      Hive.box('settings').put('setEqualizer', enabled);
+      _equalizer.setEnabled(enabled);
+      if (enabled) {
+        _reapplyAudioEffects();
+      } else {
+        _applyLimiterAndGain();
+      }
+    }
+
+    if (name == 'setPreamp') {
+      _applyLimiterAndGain();
+    }
+
+    if (name == 'setLoudness') {
+      _applyLimiterAndGain();
+    }
+
+    if (name == 'setLimiter') {
+      _applyLimiterAndGain();
     }
 
     if (name == 'fastForward') {
@@ -822,7 +874,106 @@ class AudioPlayerHandlerImpl extends BaseAudioHandler
     if (name == 'skipToMediaItem') {
       skipToMediaItem(extras!['id'].toString());
     }
+
+    if (name == 'skipToIndex') {
+      final rawIdx = (extras?['index'] as int?) ?? 0;
+      if (_playlist.children.isNotEmpty) {
+        final clamped = rawIdx.clamp(0, _playlist.children.length - 1);
+        _player!.seek(Duration.zero, index: clamped);
+      }
+    }
     return super.customAction(name, extras);
+  }
+
+  Future<void> _reapplyAudioEffects() async {
+    if (!Platform.isAndroid || _player == null) return;
+    try {
+      final box = Hive.box('settings');
+      final eqEnabled =
+          box.get('setEqualizer', defaultValue: false) as bool? ?? false;
+      await _equalizer.setEnabled(eqEnabled);
+      _equalizerParams ??= await _equalizer.parameters;
+      final bands = _equalizerParams!.bands;
+      final bassBoost =
+          (box.get('eqBassBoost', defaultValue: 65.0) as num?)?.toDouble() ??
+              65.0;
+      final virtualizer =
+          (box.get('eqVirtualizer', defaultValue: 40.0) as num?)?.toDouble() ??
+              40.0;
+      for (final b in bands) {
+        double gain =
+            (box.get('equalizerBand${b.index}', defaultValue: 0.0) as num?)
+                    ?.toDouble() ??
+                0.0;
+        if (b.index == 0) {
+          gain += (bassBoost / 100.0) * 5.0;
+        } else if (b.index == 1) {
+          gain += (bassBoost / 100.0) * 2.5;
+        } else if (b.index == 2) {
+          gain -= (bassBoost / 100.0) * 0.8;
+        }
+        if (b.index == bands.length - 1) {
+          gain += (virtualizer / 100.0) * 4.0;
+        } else if (b.index == bands.length - 2) {
+          gain += (virtualizer / 100.0) * 2.2;
+        }
+        await b.setGain(
+          gain.clamp(
+            _equalizerParams!.minDecibels,
+            _equalizerParams!.maxDecibels,
+          ),
+        );
+      }
+      _applyLimiterAndGain();
+    } catch (e) {
+      Logger.root.warning('Failed to apply EQ effects: $e');
+    }
+  }
+
+  void _applyLimiterAndGain() {
+    if (_player == null) return;
+    final box = Hive.box('settings');
+    final eqEnabled = box.get('setEqualizer', defaultValue: false) as bool;
+    if (!eqEnabled) {
+      _loudnessEnhancer.setEnabled(false);
+      _player!.setVolume(1.0);
+      return;
+    }
+    final loudEnabled = box.get('eqLoudness', defaultValue: false) as bool;
+    final limiterEnabled = box.get('eqLimiter', defaultValue: true) as bool;
+    final preampDb = (box.get('eqPreamp', defaultValue: 0.0) as num).toDouble();
+
+    final rawBoostDb = (loudEnabled ? 2.5 : 0.0) + preampDb;
+    double maxBandDb = 0.0;
+    if (_equalizerParams != null) {
+      for (final b in _equalizerParams!.bands) {
+        if (b.gain > maxBandDb) maxBandDb = b.gain;
+      }
+    }
+
+    if (limiterEnabled) {
+      // Studio soft-knee limiter (true dB-domain headroom scaling):
+      // Compresses high preamp/loudness boost smoothly above +3 dB and
+      // scales digital player gain via 10^(-attenuationDb / 20) to prevent
+      // 0 dBFS clipping while preserving punch and micro-dynamics.
+      final compressedBoost = rawBoostDb <= 3.0
+          ? rawBoostDb
+          : 3.0 + (rawBoostDb - 3.0) * 0.32;
+      _loudnessEnhancer.setEnabled(compressedBoost > 0);
+      _loudnessEnhancer.setTargetGain(compressedBoost.clamp(0.0, 6.0));
+
+      final effectivePeakDb =
+          maxBandDb + (preampDb > 0 ? preampDb * 0.45 : 0.0);
+      final excessDb = (effectivePeakDb - 4.0).clamp(0.0, 12.0);
+      final attenuationDb = excessDb * 0.42;
+      final targetVol =
+          math.pow(10.0, -attenuationDb / 20.0).toDouble().clamp(0.55, 1.0);
+      _player!.setVolume(targetVol);
+    } else {
+      _loudnessEnhancer.setEnabled(rawBoostDb > 0);
+      _loudnessEnhancer.setTargetGain(rawBoostDb.clamp(0.0, 12.0));
+      _player!.setVolume(1.0);
+    }
   }
 
   Future<Map> getEqParms() async {
@@ -833,7 +984,7 @@ class AudioPlayerHandlerImpl extends BaseAudioHandler
           (e) => {
             'centerFrequency': e.centerFrequency,
             'gain': e.gain,
-            'index': e.index
+            'index': e.index,
           },
         )
         .toList();
@@ -841,7 +992,7 @@ class AudioPlayerHandlerImpl extends BaseAudioHandler
     return {
       'maxDecibels': _equalizerParams!.maxDecibels,
       'minDecibels': _equalizerParams!.minDecibels,
-      'bands': bandList
+      'bands': bandList,
     };
   }
 

@@ -60,20 +60,17 @@ class Download with ChangeNotifier {
     Logger.root.info('Preparing download for ${data['title']}');
     download = true;
     if (Platform.isAndroid || Platform.isIOS) {
-      Logger.root.info('Requesting storage permission');
-      PermissionStatus status = await Permission.storage.status;
-      if (status.isDenied) {
-        Logger.root.info('Request denied');
-        await [
-          Permission.storage,
-          Permission.accessMediaLocation,
-          Permission.mediaLibrary,
-        ].request();
-      }
-      status = await Permission.storage.status;
-      if (status.isPermanentlyDenied) {
-        Logger.root.info('Request permanently denied');
-        await openAppSettings();
+      Logger.root.info('Checking audio/storage permission');
+      if (Platform.isAndroid) {
+        final audioStatus = await Permission.audio.status;
+        if (audioStatus.isDenied) {
+          await Permission.audio.request();
+        }
+      } else {
+        final status = await Permission.storage.status;
+        if (status.isDenied) {
+          await Permission.storage.request();
+        }
       }
     }
     final RegExp avoid = RegExp(r'[\.\\\*\:\"\?#/;\|]');
@@ -107,7 +104,9 @@ class Download with ChangeNotifier {
         dirName: 'Music',
         writeAccess: true,
       );
-      dlPath = temp!;
+      dlPath = temp ??
+          (await getExternalStorageDirectory())?.path ??
+          (await getApplicationDocumentsDirectory()).path;
     }
     Logger.root.info('New Download path: $dlPath');
     if (data['url'].toString().contains('google') && createYoutubeFolder) {

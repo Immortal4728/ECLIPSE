@@ -1,5 +1,5 @@
+import 'package:blackhole/Screens/Library/downloads.dart';
 import 'package:blackhole/Screens/Library/liked.dart';
-import 'package:blackhole/Screens/LocalMusic/downed_songs.dart';
 import 'package:blackhole/theme/eclipse_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
@@ -12,14 +12,11 @@ class LibraryPage extends StatefulWidget {
 }
 
 class _LibraryPageState extends State<LibraryPage> {
-  void _openLocalTab(int tabIndex) {
+  void _openLocal() {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => DownloadedSongs(
-          showPlaylists: true,
-          initialTabIndex: tabIndex,
-        ),
+        builder: (context) => const Downloads(initialTabIndex: 2),
       ),
     );
   }
@@ -139,22 +136,22 @@ class _LibraryPageState extends State<LibraryPage> {
                       _LocalCategoryCard(
                         icon: Icons.music_note_rounded,
                         label: AppLocalizations.of(context)!.songs,
-                        onTap: () => _openLocalTab(0),
+                        onTap: _openLocal,
                       ),
                       _LocalCategoryCard(
                         icon: Icons.album_rounded,
                         label: AppLocalizations.of(context)!.albums,
-                        onTap: () => _openLocalTab(1),
+                        onTap: _openLocal,
                       ),
                       _LocalCategoryCard(
                         icon: Icons.person_rounded,
                         label: AppLocalizations.of(context)!.artists,
-                        onTap: () => _openLocalTab(2),
+                        onTap: _openLocal,
                       ),
                       _LocalCategoryCard(
                         icon: Icons.category_rounded,
                         label: AppLocalizations.of(context)!.genres,
-                        onTap: () => _openLocalTab(3),
+                        onTap: _openLocal,
                       ),
                     ],
                   ),

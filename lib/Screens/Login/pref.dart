@@ -1,10 +1,7 @@
 import 'package:blackhole/CustomWidgets/snackbar.dart';
-import 'package:blackhole/Helpers/backup_restore.dart';
-import 'package:blackhole/Helpers/config.dart';
 import 'package:blackhole/theme/eclipse_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
-import 'package:get_it/get_it.dart';
 import 'package:hive/hive.dart';
 
 class PrefScreen extends StatefulWidget {
@@ -59,6 +56,7 @@ class _PrefScreenState extends State<PrefScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = EclipseColors.isDark(context);
     final summary = preferredLanguage.isEmpty
         ? 'None selected'
         : '${preferredLanguage.join(', ')} selected';
@@ -70,45 +68,17 @@ class _PrefScreenState extends State<PrefScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () async {
-                      await restore(context);
-                      GetIt.I<MyTheme>().refresh();
-                      if (!mounted) return;
-                      Navigator.popAndPushNamed(context, '/');
-                    },
-                    child: Text(
-                      AppLocalizations.of(context)!.restore,
-                      style: TextStyle(
-                        color: EclipseColors.textSecondary(context),
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.popAndPushNamed(context, '/');
-                    },
-                    child: Text(
-                      AppLocalizations.of(context)!.skip,
-                      style: TextStyle(color: EclipseColors.accent(context)),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text(
                 'STEP 2 OF 2',
                 style: TextStyle(
                   fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 1.1,
-                  color: EclipseColors.accent(context),
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.2,
+                  color: EclipseColors.textSecondary(context),
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(
                 'Welcome Aboard! Mind telling us a few things?',
                 style: TextStyle(
@@ -119,7 +89,7 @@ class _PrefScreenState extends State<PrefScreen> {
                   color: EclipseColors.textPrimary(context),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
               Expanded(
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
@@ -173,6 +143,12 @@ class _PrefScreenState extends State<PrefScreen> {
                                   ],
                                 ),
                               ),
+                              const SizedBox(width: 8),
+                              Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 22,
+                                color: EclipseColors.textSecondary(context),
+                              ),
                             ],
                           ),
                         ],
@@ -198,7 +174,9 @@ class _PrefScreenState extends State<PrefScreen> {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: EclipseColors.accentBg(context),
+                                  color: isDark
+                                      ? EclipseColors.cardSecondary(context)
+                                      : EclipseColors.accentBg(context),
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Text(
@@ -206,7 +184,9 @@ class _PrefScreenState extends State<PrefScreen> {
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
-                                    color: EclipseColors.accent(context),
+                                    color: isDark
+                                        ? EclipseColors.textSecondary(context)
+                                        : EclipseColors.accent(context),
                                   ),
                                 ),
                               ),
@@ -233,7 +213,11 @@ class _PrefScreenState extends State<PrefScreen> {
                                     decoration: BoxDecoration(
                                       color: selected
                                           ? EclipseColors.primaryCta(context)
-                                          : EclipseColors.card(context),
+                                          : (isDark
+                                              ? EclipseColors.cardSecondary(
+                                                  context,
+                                                )
+                                              : EclipseColors.card(context)),
                                       borderRadius: BorderRadius.circular(999),
                                       border: Border.all(
                                         color: selected
@@ -250,9 +234,13 @@ class _PrefScreenState extends State<PrefScreen> {
                                             ? EclipseColors.onPrimaryCta(
                                                 context,
                                               )
-                                            : EclipseColors.textSecondary(
-                                                context,
-                                              ),
+                                            : (isDark
+                                                ? EclipseColors.textPrimary(
+                                                    context,
+                                                  )
+                                                : EclipseColors.textSecondary(
+                                                    context,
+                                                  )),
                                       ),
                                     ),
                                   ),

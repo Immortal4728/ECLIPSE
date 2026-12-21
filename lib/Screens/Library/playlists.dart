@@ -3,7 +3,6 @@ import 'package:blackhole/CustomWidgets/miniplayer.dart';
 import 'package:blackhole/CustomWidgets/snackbar.dart';
 import 'package:blackhole/CustomWidgets/textinput_dialog.dart';
 import 'package:blackhole/Helpers/import_export_playlist.dart';
-import 'package:blackhole/Screens/Library/import.dart';
 import 'package:blackhole/Screens/Library/liked.dart';
 import 'package:blackhole/theme/eclipse_tokens.dart';
 import 'package:flutter/material.dart';
@@ -189,11 +188,6 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                     tooltip: 'Back',
                     onTap: () => Navigator.pop(context),
                   ),
-            trailing: EclipseIconButton(
-              icon: Icons.merge_type_rounded,
-              tooltip: AppLocalizations.of(context)!.mergePlaylists,
-              onTap: _mergePlaylists,
-            ),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -217,34 +211,22 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                       color: EclipseColors.border(context),
                     ),
                     _PlaylistActionRow(
-                      icon: Icons.cloud_download_rounded,
-                      iconBg: EclipseColors.accentBg(context),
-                      iconColor: EclipseColors.accent(context),
-                      title: AppLocalizations.of(context)!.importSpotify,
-                      subtitle: 'Liked Songs & Playlists',
-                      onTap: () => connectToSpotify(
-                        context,
-                        playlistNames,
-                        settingsBox,
-                      ),
-                    ),
-                    Divider(
-                      height: 1,
-                      indent: 72,
-                      color: EclipseColors.border(context),
-                    ),
-                    _PlaylistActionRow(
                       icon: Icons.file_open_rounded,
                       iconBg: EclipseColors.card(context),
                       iconColor: EclipseColors.accent(context),
-                      title: AppLocalizations.of(context)!.importPlaylist,
-                      subtitle: 'JSON file, YouTube, JioSaavn, Resso',
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => ImportPlaylist(),
-                        ),
-                      ),
+                      title: AppLocalizations.of(context)!.importFile,
+                      subtitle: 'Import a saved JSON playlist file',
+                      onTap: () async {
+                        final updated = await importFilePlaylist(
+                          context,
+                          playlistNames,
+                        );
+                        if (mounted) {
+                          setState(() {
+                            playlistNames = updated;
+                          });
+                        }
+                      },
                     ),
                   ],
                 ),
@@ -314,12 +296,17 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
   }
 
   Widget _buildPlaylistItem(BuildContext context, String name, int index) {
-    final String showName = playlistDetails.containsKey(name)
-        ? playlistDetails[name]['name']?.toString() ?? name
-        : name;
+    final details =
+        playlistDetails[name] is Map ? playlistDetails[name] as Map : null;
+    final String showName = details?['name']?.toString() ?? name;
     final bool isFavorites = name == 'Favorite Songs';
-    final List? imagesList = playlistDetails[name]?['imagesList'] as List?;
-    final dynamic count = playlistDetails[name]?['count'];
+    final List? imagesList =
+        details?['imagesList'] is List ? details!['imagesList'] as List : null;
+    final int? count = isFavorites
+        ? (Hive.isBoxOpen('Favorite Songs')
+            ? Hive.box('Favorite Songs').length
+            : (details?['count'] as int?))
+        : (details?['count'] is int ? details!['count'] as int : null);
 
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -506,7 +493,13 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
         ],
       ),
       onTap: () async {
-        await Hive.openBox(name);
+        try {
+          if (!Hive.isBoxOpen(name)) {
+            await Hive.openBox(name);
+          }
+        } catch (e) {
+          Logger.root.warning('Failed to open playlist box $name: $e');
+        }
         if (!mounted) return;
         Navigator.push(
           context,

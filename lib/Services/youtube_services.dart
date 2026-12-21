@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:blackhole/APIs/api.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:html_unescape/html_unescape_small.dart';
 import 'package:http/http.dart';
@@ -17,7 +18,7 @@ class YouTubeServices {
   };
   static const Map<String, String> headers = {
     'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; rv:96.0) Gecko/20100101 Firefox/96.0'
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
   };
   final YoutubeExplode yt = YoutubeExplode();
 
@@ -41,27 +42,82 @@ class YouTubeServices {
     Map? data,
     bool? getUrl,
   }) async {
-    final Video? vid = await getVideoFromId(id);
-    if (vid == null) {
-      return null;
+    final shouldGetUrl = getUrl ?? true;
+    final title = (data?['title'] ?? '').toString().trim();
+    final artist = (data?['artist'] ?? '')
+        .toString()
+        .replaceAll('- Topic', '')
+        .trim();
+
+    // Fast path: when we already have title metadata (e.g. YT Music search),
+    // try JioSaavn 320 kbps in parallel with a short-timeout YT fetch so songs
+    // start in < 1 second instead of waiting 30s on blocked YT clients.
+    if (shouldGetUrl && title.isNotEmpty) {
+      try {
+        final searchRes = await SaavnAPI()
+            .fetchSongSearchResults(
+              searchQuery: '$title $artist'.trim(),
+              count: 3,
+            )
+            .timeout(const Duration(seconds: 4));
+        final songs = searchRes['songs'] as List? ?? [];
+        if (songs.isNotEmpty && songs.first is Map) {
+          final Map match = Map.from(songs.first as Map);
+          final matchTitle = (match['title'] ?? '').toString().toLowerCase();
+          final wantedTitle = title.toLowerCase();
+          if (matchTitle.contains(wantedTitle) ||
+              wantedTitle.contains(matchTitle)) {
+            Logger.root.info(
+              'Fast-resolved YT track "$title" via 320 kbps JioSaavn',
+            );
+            return match;
+          }
+        }
+      } catch (e) {
+        Logger.root.warning('Fast JioSaavn lookup skipped for "$title": $e');
+      }
     }
-    final Map? response = await formatVideo(
-      video: vid,
-      quality: Hive.box('settings')
-          .get(
-            'ytQuality',
-            defaultValue: 'Low',
-          )
-          .toString(),
-      data: data,
-      getUrl: getUrl ?? true,
-      // preferM4a: Hive.box(
-      //         'settings')
-      //     .get('preferM4a',
-      //         defaultValue:
-      //             true) as bool
-    );
-    return response;
+
+    // Fallback to YouTube direct stream with a strict 6s timeout.
+    try {
+      final Video? vid = await getVideoFromId(id)
+          .timeout(const Duration(seconds: 5));
+      if (vid != null) {
+        final response = await formatVideo(
+          video: vid,
+          quality: Hive.box('settings')
+              .get(
+                'ytQuality',
+                defaultValue: 'High',
+              )
+              .toString(),
+          data: data,
+          getUrl: shouldGetUrl,
+        ).timeout(const Duration(seconds: 6));
+        if (response != null) return response;
+      }
+    } catch (e) {
+      Logger.root.warning('YT stream fetch failed/timed out for $id: $e');
+    }
+
+    if (!shouldGetUrl) return null;
+
+    // Final JioSaavn fallback (even loose match) if YT failed.
+    if (title.isNotEmpty) {
+      try {
+        final searchRes = await SaavnAPI()
+            .fetchSongSearchResults(
+              searchQuery: '$title $artist'.trim(),
+              count: 1,
+            )
+            .timeout(const Duration(seconds: 4));
+        final songs = searchRes['songs'] as List? ?? [];
+        if (songs.isNotEmpty && songs.first is Map) {
+          return Map.from(songs.first as Map);
+        }
+      } catch (_) {}
+    }
+    return null;
   }
 
   Future<Map?> refreshLink(String id) async {
@@ -352,9 +408,10 @@ class YouTubeServices {
         urls = await getUri(video);
       }
 
+      if (urls.isEmpty) return null;
       finalUrl = quality == 'High' ? urls.last : urls.first;
-      expireAt = RegExp('expire=(.*?)&').firstMatch(finalUrl)!.group(1) ??
-          (DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600 * 5.5)
+      expireAt = RegExp('expire=(.*?)&').firstMatch(finalUrl)?.group(1) ??
+          ((DateTime.now().millisecondsSinceEpoch ~/ 1000) + (3600 * 5.5).round())
               .toString();
 
       try {
@@ -527,8 +584,29 @@ class YouTubeServices {
     Video video,
     // {bool preferM4a = true}
   ) async {
-    final StreamManifest manifest =
-        await yt.videos.streamsClient.getManifest(video.id);
+    StreamManifest? manifest;
+    try {
+      manifest = await yt.videos.streamsClient
+          .getManifest(video.id)
+          .timeout(const Duration(seconds: 4));
+    } catch (e) {
+      Logger.root.warning('Default YT manifest failed for ${video.id}: $e');
+    }
+    if (manifest == null || manifest.audioOnly.isEmpty) {
+      try {
+        manifest = await yt.videos.streamsClient
+            .getManifest(
+              video.id,
+              ytClients: [YoutubeApiClient.androidVr],
+            )
+            .timeout(const Duration(seconds: 4));
+      } catch (e) {
+        Logger.root.warning(
+          'YT androidVr manifest failed for ${video.id}: $e',
+        );
+      }
+    }
+    if (manifest == null || manifest.audioOnly.isEmpty) return [];
     final List<AudioOnlyStreamInfo> sortedStreamInfo =
         manifest.audioOnly.sortByBitrate();
     if (Platform.isIOS || Platform.isMacOS) {

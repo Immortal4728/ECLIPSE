@@ -2,6 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 
 class MyTheme with ChangeNotifier {
+  MyTheme() {
+    final settingsBox = Hive.box('settings');
+    final migrated =
+        settingsBox.get('eclipseThemeV2', defaultValue: false) as bool;
+    if (!migrated) {
+      _isDark = true;
+      _useSystemTheme = false;
+      accentColor = 'Purple';
+      colorHue = 400;
+      settingsBox.put('darkMode', true);
+      settingsBox.put('useSystemTheme', false);
+      settingsBox.put('themeColor', 'Purple');
+      settingsBox.put('colorHue', 400);
+      settingsBox.put('eclipseThemeV2', true);
+    }
+  }
+
   bool _isDark =
       Hive.box('settings').get('darkMode', defaultValue: true) as bool;
 

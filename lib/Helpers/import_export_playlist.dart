@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:blackhole/APIs/api.dart';
 import 'package:blackhole/CustomWidgets/snackbar.dart';
 import 'package:blackhole/Helpers/picker.dart';
 import 'package:blackhole/Helpers/songs_count.dart';
@@ -121,32 +122,138 @@ Future<List> importFilePlaylist(
       return playlistNames;
     }
 
-    Logger.root.severe('Got playlist path', temp);
+    Logger.root.info('Got playlist path: $temp');
     final RegExp avoid = RegExp(r'[\.\\\*\:\"\?#/;\|]');
     String playlistName = temp
-        .split('/')
+        .split(RegExp(r'[/\\]'))
         .last
         .replaceAll('.json', '')
         .replaceAll(avoid, '')
-        .replaceAll('  ', ' ');
+        .replaceAll('  ', ' ')
+        .trim();
 
     final File file = File(temp);
     final String finString = await file.readAsString();
-    final Map songsMap = json.decode(finString) as Map;
-    final List songs = songsMap.values.toList();
-    // playlistBox.put(mediaItem.id.toString(), info);
-    // Hive.box(play)
+    final dynamic decoded = json.decode(finString);
+    final Map<String, dynamic> songsMap = {};
 
-    if (playlistName.trim() == '') {
+    void addSongEntry(dynamic key, Map raw) {
+      final map = Map<String, dynamic>.from(raw);
+      if (map['track'] is Map && map['title'] == null) {
+        final t = Map<String, dynamic>.from(map['track'] as Map);
+        map['id'] ??= t['id'] ?? t['uri'];
+        map['title'] ??= t['name'] ?? t['title'];
+        if (t['artists'] is List && (t['artists'] as List).isNotEmpty) {
+          map['artist'] ??= (t['artists'] as List)
+              .map((a) => a is Map ? a['name'] : a.toString())
+              .join(', ');
+        }
+        if (t['album'] is Map) {
+          map['album'] ??= (t['album'] as Map)['name'];
+          final imgs = (t['album'] as Map)['images'];
+          if (imgs is List && imgs.isNotEmpty && imgs.first is Map) {
+            map['image'] ??= (imgs.first as Map)['url'];
+          }
+        }
+      }
+      final id = (map['id'] ?? key ?? 'track_${songsMap.length}').toString();
+      map['id'] ??= id;
+      map['title'] ??= map['name'] ?? 'Unknown Track';
+      map['artist'] ??= 'Unknown Artist';
+      map['album'] ??= '';
+      songsMap[id] = map;
+    }
+
+    bool looksLikeSongMap(Map m) {
+      return m.containsKey('title') ||
+          m.containsKey('name') ||
+          m.containsKey('id') ||
+          m.containsKey('url') ||
+          m.containsKey('track');
+    }
+
+    void extractSongs(dynamic node) {
+      if (node is List) {
+        for (int i = 0; i < node.length; i++) {
+          final item = node[i];
+          if (item is Map) {
+            addSongEntry('track_$i', item);
+          }
+        }
+      } else if (node is Map) {
+        // Check common wrapper keys first
+        for (final k in const ['songs', 'tracks', 'items', 'list', 'data']) {
+          if (node[k] is List) {
+            extractSongs(node[k]);
+          }
+        }
+        if (songsMap.isNotEmpty) return;
+
+        node.forEach((key, value) {
+          if (value is Map) {
+            if (looksLikeSongMap(value)) {
+              addSongEntry(key, value);
+            } else {
+              extractSongs(value);
+            }
+          } else if (value is List) {
+            extractSongs(value);
+          }
+        });
+      }
+    }
+
+    extractSongs(decoded);
+
+    if (songsMap.isEmpty) {
+      throw const FormatException('Playlist JSON contains no songs');
+    }
+
+    // Enrich songs missing stream URL or artwork so banners & playback work immediately.
+    final keysNeedingResolve = songsMap.keys.where((k) {
+      final s = songsMap[k] as Map;
+      final url = (s['url'] ?? '').toString();
+      final img = (s['image'] ?? '').toString();
+      return url.isEmpty || !url.startsWith('http') || img.isEmpty;
+    }).toList();
+
+    for (int i = 0; i < keysNeedingResolve.length; i += 4) {
+      final batch = keysNeedingResolve.skip(i).take(4);
+      await Future.wait(
+        batch.map((k) async {
+          final s = Map<String, dynamic>.from(songsMap[k] as Map);
+          final title = (s['title'] ?? '').toString().trim();
+          final artist = (s['artist'] ?? '').toString().trim();
+          if (title.isEmpty || title == 'Unknown Track') return;
+          try {
+            final query =
+                artist == 'Unknown Artist' ? title : '$title $artist';
+            final res = await SaavnAPI()
+                .fetchTopSearchResult(query.trim())
+                .timeout(const Duration(seconds: 4));
+            if (res.isNotEmpty && res.first is Map) {
+              final resolved = Map<String, dynamic>.from(res.first as Map);
+              songsMap[k] = resolved;
+            }
+          } catch (_) {}
+        }),
+      );
+    }
+
+    final List songs = songsMap.values.toList();
+
+    if (playlistName.isEmpty) {
       playlistName = 'Playlist ${playlistNames.length}';
     }
-    if (playlistNames.contains(playlistName)) {
+    while (playlistNames.contains(playlistName) ||
+        await Hive.boxExists(playlistName)) {
       playlistName = '$playlistName (1)';
     }
     playlistNames.add(playlistName);
 
-    await Hive.openBox(playlistName);
-    final Box playlistBox = Hive.box(playlistName);
+    final Box playlistBox = Hive.isBoxOpen(playlistName)
+        ? Hive.box(playlistName)
+        : await Hive.openBox(playlistName);
     await playlistBox.putAll(songsMap);
     await Hive.box('settings').put('playlistNames', playlistNames);
 

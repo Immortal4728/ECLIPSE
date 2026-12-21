@@ -14,14 +14,21 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 // ignore: avoid_classes_with_only_static_members
 class SearchAddPlaylist {
   static Future<Map> addYtPlaylist(String inLink) async {
-    final String link = '$inLink&';
+    final String trimmed = inLink.trim();
     try {
-      final RegExpMatch? id = RegExp(r'.*list\=(.*?)&').firstMatch(link);
-      if (id != null) {
+      String? playlistId;
+      final RegExpMatch? match =
+          RegExp(r'[?&]list=([a-zA-Z0-9_-]+)').firstMatch(trimmed);
+      if (match != null) {
+        playlistId = match.group(1);
+      } else if (RegExp(r'^[a-zA-Z0-9_-]{12,}$').hasMatch(trimmed)) {
+        playlistId = trimmed;
+      }
+      if (playlistId != null && playlistId.isNotEmpty) {
         final Playlist metadata =
-            await YouTubeServices().getPlaylistDetails(id[1]!);
+            await YouTubeServices().getPlaylistDetails(playlistId);
         final List<Video> tracks =
-            await YouTubeServices().getPlaylistSongs(id[1]!);
+            await YouTubeServices().getPlaylistSongs(playlistId);
         return {
           'title': metadata.title,
           'image': metadata.thumbnails.standardResUrl,
@@ -126,20 +133,42 @@ class SearchAddPlaylist {
   static Stream<Map> ytSongsAdder(String playName, List tracks) async* {
     int done = 0;
     for (final track in tracks) {
-      String? trackName;
+      String trackName = '';
+      Video? ytVideo;
       try {
-        trackName = (track as Video).title;
-        yield {'done': ++done, 'name': trackName};
-      } catch (e) {
-        yield {'done': ++done, 'name': ''};
+        ytVideo = track as Video;
+        trackName = ytVideo.title;
+      } catch (_) {}
+
+      if (trackName.isNotEmpty) {
+        bool added = false;
+        try {
+          final List result = await SaavnAPI()
+              .fetchTopSearchResult(trackName.split('|')[0])
+              .timeout(const Duration(seconds: 5));
+          if (result.isNotEmpty && result[0] is Map) {
+            await addMapToPlaylist(playName, Map.from(result[0] as Map));
+            added = true;
+          }
+        } catch (e) {
+          Logger.root.warning('JioSaavn lookup skipped for "$trackName": $e');
+        }
+        if (!added && ytVideo != null) {
+          try {
+            final formatted = await YouTubeServices().formatVideo(
+              video: ytVideo,
+              quality: 'High',
+              getUrl: false,
+            );
+            if (formatted != null) {
+              await addMapToPlaylist(playName, formatted);
+            }
+          } catch (e) {
+            Logger.root.severe('Error adding YT track "$trackName": $e');
+          }
+        }
       }
-      try {
-        final List result =
-            await SaavnAPI().fetchTopSearchResult(trackName!.split('|')[0]);
-        addMapToPlaylist(playName, result[0] as Map);
-      } catch (e) {
-        Logger.root.severe('Error in $done: $e');
-      }
+      yield {'done': ++done, 'name': trackName};
     }
   }
 
@@ -218,7 +247,14 @@ class SearchAddPlaylist {
                       final int done = (data ?? const {})['done'] as int? ?? 0;
                       final String name =
                           (data ?? const {})['name'] as String? ?? '';
-                      if (done == total) Navigator.pop(ctxt);
+                      if (snapshot.connectionState == ConnectionState.done ||
+                          done >= total) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (Navigator.canPop(ctxt)) {
+                            Navigator.pop(ctxt);
+                          }
+                        });
+                      }
                       return Column(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [

@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:blackhole/APIs/api.dart';
 import 'package:blackhole/CustomWidgets/collage.dart';
 import 'package:blackhole/CustomWidgets/horizontal_albumlist.dart';
-import 'package:blackhole/CustomWidgets/horizontal_albumlist_separated.dart';
 import 'package:blackhole/CustomWidgets/like_button.dart';
+import 'package:blackhole/theme/eclipse_tokens.dart';
 import 'package:blackhole/CustomWidgets/on_hover.dart';
 import 'package:blackhole/CustomWidgets/snackbar.dart';
 import 'package:blackhole/CustomWidgets/song_tile_trailing_menu.dart';
@@ -125,11 +125,8 @@ class _SaavnHomePageState extends State<SaavnHomePage>
       getHomePageData();
       fetched = true;
     }
-    double boxSize =
-        MediaQuery.of(context).size.height > MediaQuery.of(context).size.width
-            ? MediaQuery.of(context).size.width / 2
-            : MediaQuery.of(context).size.height / 2.5;
-    if (boxSize > 250) boxSize = 250;
+    final double boxSize = (MediaQuery.of(context).size.width * 0.40)
+        .clamp(138.0, 168.0);
     if (playlistNames.length >= 3) {
       recentIndex = 0;
       playlistIndex = 1;
@@ -137,31 +134,72 @@ class _SaavnHomePageState extends State<SaavnHomePage>
       recentIndex = 1;
       playlistIndex = 0;
     }
+    final welcomeBanner = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: EclipseColors.border(context)),
+          boxShadow: [
+            BoxShadow(
+              color: EclipseColors.primary.withOpacity(0.18),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: AspectRatio(
+          aspectRatio: 796 / 435,
+          child: Image.asset(
+            EclipseColors.isDark(context)
+                ? 'assets/welcome_banner_dark.jpg'
+                : 'assets/welcome_banner.jpg',
+            fit: BoxFit.cover,
+          ),
+        ),
+      ),
+    );
+
     return (data.isEmpty && recentList.isEmpty)
-        ? Center(
-            child: isLoading
-                ? const CircularProgressIndicator()
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        'Unable to load content. Check your connection.',
-                        style: TextStyle(color: Colors.white70),
+        ? ListView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.only(top: 10, bottom: 24),
+            children: [
+              welcomeBanner,
+              const SizedBox(height: 48),
+              Center(
+                child: isLoading
+                    ? const CircularProgressIndicator()
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Unable to load content. Check your connection.',
+                            style: TextStyle(
+                              color: EclipseColors.textSecondary(context),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          ElevatedButton(
+                            onPressed: getHomePageData,
+                            child: const Text('Retry'),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 12),
-                      ElevatedButton(
-                        onPressed: getHomePageData,
-                        child: const Text('Retry'),
-                      ),
-                    ],
-                  ),
+              ),
+            ],
           )
         : ListView.builder(
             physics: const BouncingScrollPhysics(),
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(0, 10, 0, 10),
-            itemCount: data.isEmpty ? 2 : lists.length,
-            itemBuilder: (context, idx) {
+            itemCount: (data.isEmpty ? 2 : lists.length) + 1,
+            itemBuilder: (context, rawIdx) {
+              if (rawIdx == 0) {
+                return welcomeBanner;
+              }
+              final int idx = rawIdx - 1;
               if (idx == recentIndex) {
                 return const SizedBox();
               }
@@ -180,15 +218,13 @@ class _SaavnHomePageState extends State<SaavnHomePage>
                               children: [
                                 Padding(
                                   padding:
-                                      const EdgeInsets.fromLTRB(15, 10, 15, 5),
+                                      const EdgeInsets.fromLTRB(20, 16, 20, 8),
                                   child: Text(
                                     AppLocalizations.of(context)!.yourPlaylists,
                                     style: TextStyle(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .secondary,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
+                                      color: EclipseColors.textPrimary(context),
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ),
@@ -411,25 +447,28 @@ class _SaavnHomePageState extends State<SaavnHomePage>
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(15, 10, 15, 5),
-                          child: Row(
-                            children: [
-                              Text(
-                                data['modules'][lists[idx]]?['title']
-                                        ?.toString()
-                                        .unescape() ??
-                                    '',
-                                style: TextStyle(
-                                  color:
-                                      Theme.of(context).colorScheme.secondary,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    data['modules'][lists[idx]]?['title']
+                                            ?.toString()
+                                            .unescape() ??
+                                        '',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: EclipseColors.textPrimary(context),
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
                         SizedBox(
                           height: boxSize + 15,
                           child: ListView.builder(

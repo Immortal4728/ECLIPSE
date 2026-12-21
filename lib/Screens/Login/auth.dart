@@ -1,9 +1,6 @@
-import 'package:blackhole/Helpers/backup_restore.dart';
-import 'package:blackhole/Helpers/config.dart';
 import 'package:blackhole/theme/eclipse_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
-import 'package:get_it/get_it.dart';
 import 'package:hive/hive.dart';
 import 'package:uuid/uuid.dart';
 
@@ -44,22 +41,14 @@ class _AuthScreenState extends State<AuthScreen> {
       backgroundColor: EclipseColors.bg(context),
       body: Stack(
         children: [
-          // Subtle cosmic violet ambient glow
-          Positioned(
-            top: -90,
-            right: -70,
+          // Subtle eclipse orb & concentric orbital rings matching Stitch dark design
+          Positioned.fill(
             child: IgnorePointer(
-              child: Container(
-                width: 280,
-                height: 280,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      EclipseColors.primary.withOpacity(isDark ? 0.24 : 0.14),
-                      Colors.transparent,
-                    ],
-                  ),
+              child: CustomPaint(
+                painter: _EclipseOrbPainter(
+                  accentColor: EclipseColors.primary,
+                  bgColor: EclipseColors.bg(context),
+                  isDark: isDark,
                 ),
               ),
             ),
@@ -69,40 +58,6 @@ class _AuthScreenState extends State<AuthScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               child: Column(
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton(
-                        onPressed: () async {
-                          await restore(context);
-                          GetIt.I<MyTheme>().refresh();
-                          if (!mounted) return;
-                          Navigator.popAndPushNamed(context, '/');
-                        },
-                        child: Text(
-                          AppLocalizations.of(context)!.restore,
-                          style: TextStyle(
-                            color: EclipseColors.textSecondary(context),
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () async {
-                          await _addUserData(
-                            AppLocalizations.of(context)!.guest,
-                          );
-                          if (!mounted) return;
-                          Navigator.popAndPushNamed(context, '/pref');
-                        },
-                        child: Text(
-                          AppLocalizations.of(context)!.skip,
-                          style: TextStyle(
-                            color: EclipseColors.accent(context),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
                   Expanded(
                     child: Center(
                       child: SingleChildScrollView(
@@ -111,30 +66,6 @@ class _AuthScreenState extends State<AuthScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Container(
-                              width: 68,
-                              height: 68,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: Colors.white.withOpacity(0.1),
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: EclipseColors.primary
-                                        .withOpacity(0.28),
-                                    blurRadius: 24,
-                                    offset: const Offset(0, 8),
-                                  ),
-                                ],
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: Image.asset(
-                                'assets/ic_launcher.png',
-                                fit: BoxFit.cover,
-                              ),
-                            ),
-                            const SizedBox(height: 20),
                             Text(
                               'Eclipse Music.',
                               style: TextStyle(
@@ -154,14 +85,16 @@ class _AuthScreenState extends State<AuthScreen> {
                                 color: EclipseColors.textSecondary(context),
                               ),
                             ),
-                            const SizedBox(height: 32),
+                            const SizedBox(height: 28),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 16,
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: EclipseColors.cardElevated(context),
+                                color: isDark
+                                    ? EclipseColors.surfaceCardDark
+                                    : EclipseColors.cardElevated(context),
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: EclipseColors.border(context),
@@ -183,15 +116,15 @@ class _AuthScreenState extends State<AuthScreen> {
                                   focusedBorder: InputBorder.none,
                                   enabledBorder: InputBorder.none,
                                   icon: Icon(
-                                    Icons.person_rounded,
-                                    color: EclipseColors.accent(context),
+                                    Icons.person_outline_rounded,
+                                    color: EclipseColors.textSecondary(context),
                                     size: 20,
                                   ),
                                   hintText:
                                       AppLocalizations.of(context)!.enterName,
                                   hintStyle: TextStyle(
                                     color: EclipseColors.textSecondary(context)
-                                        .withOpacity(0.75),
+                                        .withOpacity(0.8),
                                   ),
                                 ),
                               ),
@@ -233,7 +166,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       children: [
                         Icon(
                           Icons.lock_outline_rounded,
-                          size: 16,
+                          size: 14,
                           color: EclipseColors.textSecondary(context),
                         ),
                         const SizedBox(width: 6),
@@ -258,4 +191,60 @@ class _AuthScreenState extends State<AuthScreen> {
       ),
     );
   }
+}
+
+class _EclipseOrbPainter extends CustomPainter {
+  final Color accentColor;
+  final Color bgColor;
+  final bool isDark;
+
+  _EclipseOrbPainter({
+    required this.accentColor,
+    required this.bgColor,
+    required this.isDark,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width * 0.14, size.height * 0.31);
+    final orbRadius = size.width * 0.23;
+
+    // Soft outer corona glow
+    final glowPaint = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          accentColor.withOpacity(isDark ? 0.16 : 0.10),
+          accentColor.withOpacity(isDark ? 0.05 : 0.03),
+          Colors.transparent,
+        ],
+        stops: const [0.45, 0.72, 1.0],
+      ).createShader(Rect.fromCircle(center: center, radius: orbRadius * 2.1));
+    canvas.drawCircle(center, orbRadius * 2.1, glowPaint);
+
+    // Subtle concentric orbital rings
+    final ringPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8;
+    for (int i = 1; i <= 5; i++) {
+      final r = orbRadius * (1.1 + i * 0.52);
+      ringPaint.color = accentColor.withOpacity((0.12 - i * 0.018).clamp(0.02, 0.12));
+      canvas.drawCircle(center, r, ringPaint);
+    }
+
+    // Dark eclipse core + luminous rim
+    final corePaint = Paint()..color = bgColor.withOpacity(0.96);
+    canvas.drawCircle(center, orbRadius * 0.92, corePaint);
+
+    final rimPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..color = accentColor.withOpacity(isDark ? 0.32 : 0.20);
+    canvas.drawCircle(center, orbRadius * 0.94, rimPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _EclipseOrbPainter oldDelegate) =>
+      oldDelegate.accentColor != accentColor ||
+      oldDelegate.bgColor != bgColor ||
+      oldDelegate.isDark != isDark;
 }

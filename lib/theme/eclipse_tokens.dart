@@ -3,21 +3,25 @@ import 'package:flutter/material.dart';
 /// Shared design tokens exported from the Eclipse Stitch design system.
 /// Harmonizes both dark (default obsidian-violet) and light themes.
 class EclipseColors {
-  // Dark obsidian-violet palette (exact Stitch tokens)
-  static const Color bgDark = Color(0xFF0D0B14);
-  static const Color surfaceDimDark = Color(0xFF09070F);
-  static const Color surfaceLowestDark = Color(0xFF120E1C);
-  static const Color surfaceLowDark = Color(0xFF14101E);
-  static const Color surfaceCardDark = Color(0xFF191525);
-  static const Color surfaceHighDark = Color(0xFF29203B);
-  static const Color surfaceHighestDark = Color(0xFF332949);
-  static const Color primary = Color(0xFF9855F5);
-  static const Color primaryContainerDark = Color(0xFF2F2347);
-  static const Color secondary = Color(0xFFC6A5FF);
-  static const Color textPrimaryDark = Color(0xFFF7F3FF);
-  static const Color textSecondaryDark = Color(0xFFA69BB8);
-  static const Color outlineDark = Color(0xFF7A6F8E);
-  static const Color borderDark = Color(0xFF342A4A);
+  // Dark Apple Warm Titanium palette
+  static const Color bgDark = Color(0xFF353432);
+  static const Color surfaceDimDark = Color(0xFF302F2D);
+  static const Color surfaceLowestDark = Color(0xFF302F2D);
+  static const Color surfaceLowDark = Color(0xFF353432);
+  static const Color surfaceCardDark = Color(0xFF42413E);
+  static const Color surfaceSecondaryDark = Color(0xFF494844);
+  static const Color surfaceHighDark = Color(0xFF514F4B);
+  static const Color surfaceHighestDark = Color(0xFF514F4B);
+  static const Color primary = Color(0xFFD0C9BE);
+  static const Color primaryContainerDark = Color(0xFF494844);
+  static const Color secondary = Color(0xFFBEB7AB);
+  static const Color textPrimaryDark = Color(0xFFF6F5F2);
+  static const Color textSecondaryDark = Color(0xFFB8B4AC);
+  static const Color textTertiaryDark = Color(0xFF918D86);
+  static const Color outlineDark = Color(0xFF918D86);
+  static const Color borderDark = Color(0xFF5A5752);
+  static const Color separatorDark = Color(0xFF494743);
+  static const Color disabledDark = Color(0xFF77736C);
   static const Color error = Color(0xFFFF6B8B);
 
   // Matching light palette
@@ -43,8 +47,14 @@ class EclipseColors {
   static Color cardElevated(BuildContext context) =>
       isDark(context) ? surfaceHighDark : surfaceHighLight;
 
+  static Color cardSecondary(BuildContext context) =>
+      isDark(context) ? surfaceSecondaryDark : surfaceHighLight;
+
   static Color border(BuildContext context) =>
       isDark(context) ? borderDark : borderLight;
+
+  static Color separator(BuildContext context) =>
+      isDark(context) ? separatorDark : borderLight;
 
   static Color textPrimary(BuildContext context) =>
       isDark(context) ? textPrimaryDark : textPrimaryLight;
@@ -52,8 +62,14 @@ class EclipseColors {
   static Color textSecondary(BuildContext context) =>
       isDark(context) ? textSecondaryDark : textSecondaryLight;
 
+  static Color textTertiary(BuildContext context) =>
+      isDark(context) ? textTertiaryDark : textSecondaryLight;
+
+  static Color disabled(BuildContext context) =>
+      isDark(context) ? disabledDark : borderLight;
+
   static Color accent(BuildContext context) =>
-      isDark(context) ? secondary : primaryLight;
+      isDark(context) ? primary : primaryLight;
 
   static Color accentBg(BuildContext context) =>
       isDark(context) ? primaryContainerDark : const Color(0xFFEDE4FF);
@@ -184,11 +200,8 @@ class EclipseCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: padding,
       decoration: BoxDecoration(
-        color: EclipseColors.cardElevated(context),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: EclipseColors.border(context)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(
@@ -199,10 +212,20 @@ class EclipseCard extends StatelessWidget {
           ),
         ],
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: children,
+      child: Material(
+        color: EclipseColors.cardElevated(context),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: EclipseColors.border(context)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: padding ?? EdgeInsets.zero,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: children,
+          ),
+        ),
       ),
     );
   }
