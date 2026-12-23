@@ -554,7 +554,13 @@ class AudioPlayerHandlerImpl extends BaseAudioHandler
       // Always keep EQ pipeline attached so stale Hive flags never disable it
       Hive.box('settings').put('supportEq', true);
 
-      await _reapplyAudioEffects();
+      final eqValue =
+          Hive.box('settings').get('setEqualizer', defaultValue: false) as bool;
+      _equalizer.setEnabled(eqValue);
+
+      // Apply saved DSP asynchronously so startService() never blocks
+      // startBackgroundProcessing() / setAudioSource() at app launch.
+      _reapplyAudioEffects();
 
       // Re-apply hardware DSP whenever ExoPlayer allocates or switches an
       // Android audio session (e.g. starting playback from Home or changing tracks).
@@ -892,7 +898,8 @@ class AudioPlayerHandlerImpl extends BaseAudioHandler
       final eqEnabled =
           box.get('setEqualizer', defaultValue: false) as bool? ?? false;
       await _equalizer.setEnabled(eqEnabled);
-      _equalizerParams ??= await _equalizer.parameters;
+      _equalizerParams ??= await _equalizer.parameters
+          .timeout(const Duration(seconds: 3));
       final bands = _equalizerParams!.bands;
       final bassBoost =
           (box.get('eqBassBoost', defaultValue: 65.0) as num?)?.toDouble() ??
